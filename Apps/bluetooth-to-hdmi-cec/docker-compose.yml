@@ -1,0 +1,86 @@
+name: bluetooth-to-hdmi-cec
+services:
+  bluetooth-to-hdmi-cec:
+    image: ghcr.io/rosenkolev/bluetooth-to-hdmi-cec:0.1.0
+    container_name: bluetooth-to-hdmi-cec
+    restart: unless-stopped
+    network_mode: host
+    devices:
+      - /dev/cec0:/dev/cec0
+    # Phone keys: Bluetooth keyboards appear under /dev/input.
+    device_cgroup_rules:
+      - "c 13:* rmw"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /data
+      - type: bind
+        source: /run/dbus
+        target: /run/dbus
+        read_only: true
+      - type: bind
+        source: /dev/input
+        target: /dev/input
+        read_only: true
+    # Starts as root only to give /data and the devices to user 1000, then runs as that user.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HTTP_PORT: "8781"
+      MQTT_HOST: ""
+    x-casaos:
+      envs:
+        - container: HTTP_PORT
+          description:
+            en_us: Port of the web UI and the API.
+        - container: MQTT_HOST
+          description:
+            en_us: MQTT broker for Home Assistant and bluetooth-to-speaker. Empty for none.
+      volumes:
+        - container: /data
+          description:
+            en_us: Settings, device ids and open sessions.
+        - container: /run/dbus
+          description:
+            en_us: The host's Bluetooth service (BlueZ), read-only, for pairing phones.
+        - container: /dev/input
+          description:
+            en_us: Input devices, read-only, for phone keys.
+x-casaos:
+  id: bluetooth-to-hdmi-cec
+  architectures:
+    - amd64
+    - arm64
+  main: bluetooth-to-hdmi-cec
+  author: Rosen Kolev
+  developer: Rosen Kolev
+  category: Home Automation
+  title:
+    en_us: Bluetooth to HDMI-CEC
+  tagline:
+    en_us: Control the TV and receiver over HDMI-CEC
+  description:
+    en_us: >-
+      Turns the board's HDMI port into a gateway for the TV, the AV receiver and other HDMI
+      devices. Home Assistant gets power switches, the input, volume and remote key events
+      over MQTT; phones control the TV as a Bluetooth keyboard; bluetooth-to-speaker turns
+      the receiver on when music plays and puts everything back when it stops.
+  tips:
+    before_install:
+      en_us: >-
+        Needs an HDMI port with CEC (ls /dev/cec*), connected to the TV or receiver. The web
+        UI shows anything missing and the command that fixes it.
+  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
+  thumbnail: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
+  index: /
+  port_map: "8781"
+  scheme: http
+  website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
+  repo: https://github.com/rosenkolev/bluetooth-to-hdmi-cec

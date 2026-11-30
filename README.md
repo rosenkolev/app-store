@@ -6,6 +6,7 @@ Self-hosted apps for CasaOS and [Docker Apps](https://github.com/rosenkolev/home
 | App | Description |
 | - | - |
 | [Bluetooth to Speaker](https://github.com/rosenkolev/bluetooth-to-speaker) | Turn your server into a Bluetooth speaker, with DLNA playback and Home Assistant controls |
+| [Bluetooth to HDMI-CEC](https://github.com/rosenkolev/bluetooth-to-hdmi-cec) | Control the TV and receiver over HDMI-CEC from Home Assistant, phones and Bluetooth to Speaker |
 
 ## Add the store
 
@@ -16,8 +17,9 @@ Self-hosted apps for CasaOS and [Docker Apps](https://github.com/rosenkolev/home
 
 ## Home Assistant OS
 
-Home Assistant OS cannot run these as Docker containers. Bluetooth to Speaker is also a
-Home Assistant add-on: add `https://github.com/rosenkolev/bluetooth-to-speaker` in
+Home Assistant OS cannot run these as Docker containers. Both apps are also Home Assistant
+apps: add `https://github.com/rosenkolev/bluetooth-to-speaker` or
+`https://github.com/rosenkolev/bluetooth-to-hdmi-cec` in
 **Settings > Add-ons > Add-on store > ⋮ > Repositories**.
 
 ## Layout

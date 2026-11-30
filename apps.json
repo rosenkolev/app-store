@@ -3,5 +3,10 @@
     "id": "bluetooth-to-speaker",
     "repository": "rosenkolev/bluetooth-to-speaker",
     "image": "ghcr.io/rosenkolev/bluetooth-to-speaker"
+  },
+  {
+    "id": "bluetooth-to-hdmi-cec",
+    "repository": "rosenkolev/bluetooth-to-hdmi-cec",
+    "image": "ghcr.io/rosenkolev/bluetooth-to-hdmi-cec"
   }
 ]
