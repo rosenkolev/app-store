@@ -4,13 +4,22 @@ services:
     image: ghcr.io/rosenkolev/bluetooth-to-hdmi-cec:0.1.0
     container_name: bluetooth-to-hdmi-cec
     restart: unless-stopped
-    network_mode: host
-    devices:
-      - /dev/cec0:/dev/cec0
-    # Phone keys: Bluetooth keyboards appear under /dev/input.
+    # Bridge network: Docker opens the published port in the host firewall.
+    ports:
+      - target: 8781
+        published: "8781"
+        protocol: tcp
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # The host's /dev, read-only: every HDMI-CEC adapter (/dev/cecN) is found at start, and a
+    # board with fewer ports still starts. The CEC device number differs per kernel.
     device_cgroup_rules:
-      - "c 13:* rmw"
+      - "c *:* rmw"
     volumes:
+      - type: bind
+        source: /dev
+        target: /host/dev
+        read_only: true
       - type: bind
         source: /DATA/AppData/$AppID/data
         target: /data
@@ -33,16 +42,20 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      HTTP_PORT: "8781"
       MQTT_HOST: ""
+      ADVERTISE_IP: ""
     x-casaos:
-      envs:
-        - container: HTTP_PORT
+      ports:
+        - container: "8781"
           description:
-            en_us: Port of the web UI and the API.
+            en_us: Web UI and API.
+      envs:
         - container: MQTT_HOST
           description:
-            en_us: MQTT broker for Home Assistant and bluetooth-to-speaker. Empty for none.
+            en_us: MQTT broker for Home Assistant and bluetooth-to-speaker; host.docker.internal for one on this host. Empty for none.
+        - container: ADVERTISE_IP
+          description:
+            en_us: LAN address of this host for links in other apps. Empty - the address the web UI was opened with.
       volumes:
         - container: /data
           description:
@@ -53,6 +66,9 @@ services:
         - container: /dev/input
           description:
             en_us: Input devices, read-only, for phone keys.
+        - container: /host/dev
+          description:
+            en_us: The host's devices, read-only, to find every HDMI-CEC adapter.
 x-casaos:
   id: bluetooth-to-hdmi-cec
   architectures:
@@ -75,8 +91,9 @@ x-casaos:
   tips:
     before_install:
       en_us: >-
-        Needs an HDMI port with CEC (ls /dev/cec*), connected to the TV or receiver. The web
-        UI shows anything missing and the command that fixes it.
+        Needs an HDMI port with CEC (ls /dev/cec*). Every port is found at start and shown in
+        the web UI, where each can be turned off. The web UI shows anything missing and the
+        command that fixes it.
   icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
   thumbnail: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
   index: /
