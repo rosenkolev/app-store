@@ -47,7 +47,8 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      MQTT_HOST: ${MQTT_HOST:-}
+      CEC_NAME: ${CEC_NAME:-}
+      WEB_PASSWORD: ${WEB_PASSWORD:-}
       ADVERTISE_IP: ${ADVERTISE_IP:-}
 
 x-docker-apps:
@@ -62,6 +63,9 @@ x-docker-apps:
   requires:
     - app: mosquitto
       required: false
+  # The broker of Home Assistant's MQTT integration: MQTT_HOST, MQTT_PORT, MQTT_USERNAME and
+  # MQTT_PASSWORD are written on install and update.
+  mqtt: true
   author: Rosen Kolev
   icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
   website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
@@ -106,7 +110,10 @@ x-docker-apps:
       уеб интерфейса, където може да бъде изключен. Уеб интерфейсът показва какво липсва и
       командата, която го оправя.
   variables:
-    - key: MQTT_HOST
-      label: MQTT broker (host.docker.internal for one on this host; empty for none)
+    - key: CEC_NAME
+      label: Name in Home Assistant and on the TV (empty - the board model)
+    - key: WEB_PASSWORD
+      label: Web page password (empty - none)
+      type: password
     - key: ADVERTISE_IP
       label: LAN address of this host for links in other apps (empty - the address the web UI is opened with)

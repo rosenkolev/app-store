@@ -43,6 +43,7 @@ services:
       - no-new-privileges:true
     environment:
       BT_NAME: ${BT_NAME}
+      WEB_PASSWORD: ${WEB_PASSWORD:-}
       # web UI and DLNA player
       HTTP_PORT: ${APP_PORT}
 
@@ -58,6 +59,9 @@ x-docker-apps:
   requires:
     - app: mosquitto
       required: false
+  # The broker of Home Assistant's MQTT integration: MQTT_HOST, MQTT_PORT, MQTT_USERNAME and
+  # MQTT_PASSWORD are written on install and update.
+  mqtt: true
   author: Rosen Kolev
   icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-speaker/icon.png
   website: https://github.com/rosenkolev/bluetooth-to-speaker
@@ -105,3 +109,6 @@ x-docker-apps:
     - key: BT_NAME
       label: Name that phones show
       default: Bluetooth Speaker
+    - key: WEB_PASSWORD
+      label: Web page password (empty - none)
+      type: password
