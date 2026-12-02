@@ -5,9 +5,10 @@ services:
     container_name: bluetooth-to-hdmi-cec
     restart: unless-stopped
     # Bridge network: Docker opens the published port in the host firewall.
+    # Web UI and API.
     ports:
       - target: 8781
-        published: "8781"
+        published: ${APP_PORT}
         protocol: tcp
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -16,17 +17,21 @@ services:
     device_cgroup_rules:
       - "c *:* rw"
     volumes:
+      # the host's devices, read-only, to find every HDMI-CEC adapter
       - type: bind
         source: /dev
         target: /host/dev
         read_only: true
+      # settings, device ids and open sessions
       - type: bind
-        source: /DATA/AppData/$AppID/data
+        source: ${APP_DATA_DIR}/data
         target: /data
+      # the host's Bluetooth service (BlueZ), read-only, for pairing phones
       - type: bind
         source: /run/dbus
         target: /run/dbus
         read_only: true
+      # input devices, read-only, for phone keys
       - type: bind
         source: /dev/input
         target: /dev/input
@@ -42,62 +47,62 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      MQTT_HOST: ""
-      ADVERTISE_IP: ""
-    x-casaos:
-      ports:
-        - container: "8781"
-          description:
-            en_us: Web UI and API.
-      envs:
-        - container: MQTT_HOST
-          description:
-            en_us: MQTT broker for Home Assistant and bluetooth-to-speaker; host.docker.internal for one on this host. Empty for none.
-        - container: ADVERTISE_IP
-          description:
-            en_us: LAN address of this host for links in other apps. Empty - the address the web UI was opened with.
-      volumes:
-        - container: /data
-          description:
-            en_us: Settings, device ids and open sessions.
-        - container: /run/dbus
-          description:
-            en_us: The host's Bluetooth service (BlueZ), read-only, for pairing phones.
-        - container: /dev/input
-          description:
-            en_us: Input devices, read-only, for phone keys.
-        - container: /host/dev
-          description:
-            en_us: The host's devices, read-only, to find every HDMI-CEC adapter.
-x-casaos:
+      MQTT_HOST: ${MQTT_HOST:-}
+      ADVERTISE_IP: ${ADVERTISE_IP:-}
+
+x-docker-apps:
   id: bluetooth-to-hdmi-cec
+  main: bluetooth-to-hdmi-cec
+  port: "8781"
   architectures:
     - amd64
     - arm64
-  main: bluetooth-to-hdmi-cec
-  author: Rosen Kolev
-  developer: Rosen Kolev
   category: Home Automation
+  author: Rosen Kolev
+  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
+  website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
+  source: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
   title:
-    en_us: Bluetooth to HDMI-CEC
+    en: Bluetooth to HDMI-CEC
+    de: Bluetooth zu HDMI-CEC
+    bg: Bluetooth към HDMI-CEC
   tagline:
-    en_us: Control the TV and receiver over HDMI-CEC
+    en: Control the TV and receiver over HDMI-CEC
+    de: Fernseher und Receiver über HDMI-CEC steuern
+    bg: Управлявайте телевизора и ресийвъра през HDMI-CEC
   description:
-    en_us: >-
+    en: >-
       Turns the board's HDMI port into a gateway for the TV, the AV receiver and other HDMI
       devices. Home Assistant gets power switches, the input, volume and remote key events
       over MQTT; phones control the TV as a Bluetooth keyboard; bluetooth-to-speaker turns
       the receiver on when music plays and puts everything back when it stops.
+    de: >-
+      Macht den HDMI-Anschluss des Boards zum Gateway für Fernseher, AV-Receiver und andere
+      HDMI-Geräte. Home Assistant bekommt über MQTT Ein/Aus-Schalter, Eingang, Lautstärke und
+      Tastenereignisse der Fernbedienung; Handys steuern den Fernseher als Bluetooth-Tastatur;
+      bluetooth-to-speaker schaltet den Receiver ein, wenn Musik läuft, und stellt alles
+      zurück, wenn sie endet.
+    bg: >-
+      Превръща HDMI порта на платката в шлюз към телевизора, AV ресийвъра и други HDMI
+      устройства. Home Assistant получава през MQTT превключватели за захранване, входа,
+      силата на звука и натисканията на дистанционното; телефоните управляват телевизора като
+      Bluetooth клавиатура; bluetooth-to-speaker включва ресийвъра, когато свири музика, и
+      връща всичко обратно, когато спре.
   tips:
-    before_install:
-      en_us: >-
-        Needs an HDMI port with CEC (ls /dev/cec*). Every port is found at start and shown in
-        the web UI, where each can be turned off. The web UI shows anything missing and the
-        command that fixes it.
-  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
-  thumbnail: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
-  index: /
-  port_map: "8781"
-  scheme: http
-  website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
-  repo: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
+    en: >-
+      Needs an HDMI port with CEC (ls /dev/cec*). Every port is found at start and shown in
+      the web UI, where each can be turned off. The web UI shows anything missing and the
+      command that fixes it.
+    de: >-
+      Braucht einen HDMI-Anschluss mit CEC (ls /dev/cec*). Jeder Anschluss wird beim Start
+      gefunden und in der Weboberfläche angezeigt, wo er sich abschalten lässt. Die
+      Weboberfläche zeigt, was fehlt, und den Befehl, der es behebt.
+    bg: >-
+      Нужен е HDMI порт с CEC (ls /dev/cec*). Всеки порт се открива при старт и се показва в
+      уеб интерфейса, където може да бъде изключен. Уеб интерфейсът показва какво липсва и
+      командата, която го оправя.
+  variables:
+    - key: MQTT_HOST
+      label: MQTT broker (host.docker.internal for one on this host; empty for none)
+    - key: ADVERTISE_IP
+      label: LAN address of this host for links in other apps (empty - the address the web UI is opened with)

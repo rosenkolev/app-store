@@ -1,42 +1,22 @@
 # App store
 
-Self-hosted apps for CasaOS and [Docker Apps](https://github.com/rosenkolev/home-assistant-docker-integration)
-(Home Assistant). App versions follow the apps' releases automatically.
+A **Docker Apps** store: self-hosted apps for [Docker Apps](https://github.com/rosenkolev/home-assistant-docker-integration)
+(Home Assistant), in English, German and Bulgarian. App versions follow the apps' releases automatically.
 
-| App | Description |
-| - | - |
-| [Bluetooth to Speaker](https://github.com/rosenkolev/bluetooth-to-speaker) | Turn your server into a Bluetooth speaker, with DLNA playback and Home Assistant controls |
-| [Bluetooth to HDMI-CEC](https://github.com/rosenkolev/bluetooth-to-hdmi-cec) | Control the TV and receiver over HDMI-CEC from Home Assistant, phones and Bluetooth to Speaker |
+| | App | Description |
+| - | - | - |
+| <img src="Apps/bluetooth-to-speaker/icon.png" width="32"> | [Bluetooth to Speaker](https://github.com/rosenkolev/bluetooth-to-speaker) | Turn your server into a Bluetooth speaker, with DLNA playback and Home Assistant controls |
+| <img src="Apps/bluetooth-to-hdmi-cec/icon.png" width="32"> | [Bluetooth to HDMI-CEC](https://github.com/rosenkolev/bluetooth-to-hdmi-cec) | Control the TV and receiver over HDMI-CEC from Home Assistant, phones and Bluetooth to Speaker |
 
 ## Add the store
 
-| Platform | Where | URL |
-| - | - | - |
-| **Docker Apps** (Home Assistant) | **Settings > Devices & services > Docker Apps > Add app store repository**, format CasaOS | `https://github.com/rosenkolev/app-store` |
-| **CasaOS** | **App Store > More apps > Add source** | `https://github.com/rosenkolev/app-store/archive/refs/heads/main.zip` |
-
-## Home Assistant OS
-
-Home Assistant OS cannot run these as Docker containers. Both apps are also Home Assistant
-apps: add `https://github.com/rosenkolev/bluetooth-to-speaker` or
-`https://github.com/rosenkolev/bluetooth-to-hdmi-cec` in
-**Settings > Add-ons > Add-on store > ⋮ > Repositories**.
-
-## Layout
-
-```text
-apps.json                    the apps and the repositories they are released from
-Apps/<app>/                  docker-compose.yml with x-casaos, icon.png
-.github/workflows/store.yml  checks every app; daily, moves apps to their latest release
-```
-
-## Updates
-
-The **Store** workflow runs daily: when an app has a new release, it sets the new image tag
-and commits. CasaOS and Docker Apps then offer the update.
+**Settings > Devices & services > Docker Apps > Add app store repository**, URL
+`https://github.com/rosenkolev/app-store`, format **Docker Apps**.
 
 ## Add an app
 
-1. Add it to `apps.json`.
-2. Add `Apps/<app>/docker-compose.yml` with `x-casaos` and an `icon.png` (see the existing app).
+1. Add `Apps/<app>/docker-compose.yml` with `x-docker-apps` (texts in `en`, `de` and `bg`) and an `icon.png`.
+   See [Create your own app repository](https://github.com/rosenkolev/home-assistant-docker-integration/blob/main/docs/create-a-repository.md).
+2. Only to auto-update its version: add it to `auto_updated_apps.json`. The **Store** workflow then
+   checks its GitHub repository daily, sets the new image tag on a release and commits.
 3. Open a pull request: the **Store** workflow checks it.

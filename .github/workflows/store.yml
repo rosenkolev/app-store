@@ -1,6 +1,7 @@
 # Store checks and updates.
 #   push, pull request: check every app.
-#   daily, on demand:   move each app to the latest release of its repository, check, commit.
+#   daily, on demand:   move each app in auto_updated_apps.json to the latest release of its
+#                       repository, check, commit.
 name: Store
 
 on:
@@ -49,7 +50,7 @@ jobs:
               return tag.removeprefix("v")
 
           changed = []
-          for app in json.loads(Path("apps.json").read_text()):
+          for app in json.loads(Path("auto_updated_apps.json").read_text()):
               version = latest_release(app["repository"])
               if not version:
                   print(f"{app['id']}: no release")
@@ -72,34 +73,40 @@ jobs:
           import yaml
 
           problems = []
-          apps = json.loads(Path("apps.json").read_text())
-          ids = {a["id"] for a in apps}
-          if ids != {p.name for p in Path("Apps").iterdir() if p.is_dir()}:
-              problems.append("apps.json and Apps/ list different apps")
-          for app in apps:
-              folder = Path("Apps") / app["id"]
+          folders = sorted(p.name for p in Path("Apps").iterdir() if p.is_dir())
+          # the apps updated to their latest release; others keep the tag they have
+          auto = {a["id"]: a for a in json.loads(Path("auto_updated_apps.json").read_text())}
+          for unknown in set(auto) - set(folders):
+              problems.append(f"auto_updated_apps.json: no folder Apps/{unknown}")
+          for name in folders:
+              app = auto.get(name, {"id": name})
+              folder = Path("Apps") / name
               compose = yaml.safe_load((folder / "docker-compose.yml").read_text())
-              meta = compose.get("x-casaos") or {}
-              for key in ("id", "architectures", "main", "title", "tagline", "description", "icon", "port_map", "category"):
+              meta = compose.get("x-docker-apps") or {}
+              for key in ("id", "architectures", "main", "title", "tagline", "description", "icon", "port", "category"):
                   if key not in meta:
-                      problems.append(f"{app['id']}: x-casaos.{key} missing")
+                      problems.append(f"{app['id']}: x-docker-apps.{key} missing")
+              # every text in English, German and Bulgarian
+              for key in ("title", "tagline", "description", "tips"):
+                  if key in meta and set(meta[key] or {}) != {"en", "de", "bg"}:
+                      problems.append(f"{app['id']}: x-docker-apps.{key} needs en, de and bg")
               services = compose.get("services") or {}
               if meta.get("main") not in services:
-                  problems.append(f"{app['id']}: x-casaos.main is not a service")
+                  problems.append(f"{app['id']}: x-docker-apps.main is not a service")
               if not (folder / "icon.png").is_file():
                   problems.append(f"{app['id']}: icon.png missing")
               images = [s.get("image", "") for s in services.values()]
-              if not any(i.startswith(app["image"] + ":") for i in images):
+              if "image" in app and not any(i.startswith(app["image"] + ":") for i in images):
                   problems.append(f"{app['id']}: no service uses {app['image']}")
               if any(i.endswith((":latest", ":edge")) for i in images):
                   problems.append(f"{app['id']}: images must use a release tag")
-          print("\n".join(problems) or f"{len(apps)} app(s) OK")
+          print("\n".join(problems) or f"{len(folders)} app(s) OK")
           sys.exit(1 if problems else 0)
 
       - name: Check the compose files
         run: |
           for f in Apps/*/docker-compose.yml; do
-            AppID=test docker compose -f "$f" config -q && echo "ok: $f"
+            APP_DATA_DIR=/tmp/test APP_PORT=8000 BT_NAME=test docker compose -f "$f" config -q && echo "ok: $f"
           done
 
       - name: Commit the updates

@@ -1,7 +1,7 @@
 name: bluetooth-to-speaker
 services:
   bluetooth-to-speaker:
-    image: ghcr.io/rosenkolev/bluetooth-to-speaker:1.1.1
+    image: ghcr.io/rosenkolev/bluetooth-to-speaker:1.2.0
     container_name: bluetooth-to-speaker
     restart: unless-stopped
     # Host network: Home Assistant and Music Assistant find the DLNA player (SSDP).
@@ -9,15 +9,28 @@ services:
     devices:
       - /dev/snd:/dev/snd
     volumes:
+      # settings and the last connected phone
       - type: bind
-        source: /DATA/AppData/$AppID/data
+        source: ${APP_DATA_DIR}/data
         target: /data
+      # the host's Bluetooth service (BlueZ), read-only
       - type: bind
         source: /run/dbus
         target: /run/dbus
         read_only: true
+      # "Keep HDMI on" (off by default): a root helper without capabilities writes only the
+      # HDMI port's status and the kernel's EDID setting.
+      - type: bind
+        source: /sys
+        target: /host/sys
+      - type: bind
+        source: /lib/firmware/edid
+        target: /host/firmware/edid
+        bind:
+          create_host_path: true
     # Starts as root only to give /data and the sound devices to user 1000, then runs as
-    # that user with real-time audio priority only.
+    # that user with real-time audio priority only. A helper for "Keep HDMI on" stays root
+    # with no capabilities.
     cap_drop:
       - ALL
     cap_add:
@@ -29,52 +42,62 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      BT_NAME: Bluetooth Speaker
-      HTTP_PORT: "8780"
-    x-casaos:
-      envs:
-        - container: BT_NAME
-          description:
-            en_us: Name that phones show. Also changeable in the web UI.
-        - container: HTTP_PORT
-          description:
-            en_us: Port of the web UI and the DLNA player.
-      volumes:
-        - container: /data
-          description:
-            en_us: Settings and the last connected phone.
-        - container: /run/dbus
-          description:
-            en_us: The host's Bluetooth service (BlueZ), read-only.
-x-casaos:
+      BT_NAME: ${BT_NAME}
+      # web UI and DLNA player
+      HTTP_PORT: ${APP_PORT}
+
+x-docker-apps:
   id: bluetooth-to-speaker
+  main: bluetooth-to-speaker
+  port: "8780"
   architectures:
     - amd64
     - arm64
-  main: bluetooth-to-speaker
-  author: Rosen Kolev
-  developer: Rosen Kolev
   category: Media
+  author: Rosen Kolev
+  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-speaker/icon.png
+  website: https://github.com/rosenkolev/bluetooth-to-speaker
+  source: https://github.com/rosenkolev/bluetooth-to-speaker
   title:
-    en_us: Bluetooth to Speaker
+    en: Bluetooth to Speaker
+    de: Bluetooth zu Lautsprecher
+    bg: Bluetooth към тонколона
   tagline:
-    en_us: Turn your server into a Bluetooth speaker
+    en: Turn your server into a Bluetooth speaker
+    de: Mach deinen Server zum Bluetooth-Lautsprecher
+    bg: Превърнете сървъра си в Bluetooth тонколона
   description:
-    en_us: >-
+    en: >-
       Phones play to your server like to any Bluetooth speaker, on the 3.5 mm jack,
       HDMI or USB sound cards, several at once. Home Assistant and Music Assistant play
       to it over DLNA, and MQTT gives Home Assistant controls for pairing, outputs and
       volumes. The speaker stays hidden until you press "Pair new phone".
+    de: >-
+      Handys spielen auf deinem Server wie auf jedem Bluetooth-Lautsprecher: über die
+      3,5-mm-Buchse, HDMI oder USB-Soundkarten, auch auf mehreren gleichzeitig. Home
+      Assistant und Music Assistant spielen per DLNA darauf, und über MQTT bekommt Home
+      Assistant Schalter für Kopplung, Ausgänge und Lautstärke. Der Lautsprecher bleibt
+      unsichtbar, bis du „Neues Handy koppeln“ drückst.
+    bg: >-
+      Телефоните пускат музика към сървъра ви като към всяка Bluetooth тонколона: през
+      3,5 мм жак, HDMI или USB звукови карти, и към няколко едновременно. Home Assistant и
+      Music Assistant пускат към нея през DLNA, а чрез MQTT Home Assistant получава
+      управление на сдвояването, изходите и силата на звука. Тонколоната остава скрита,
+      докато не натиснете „Сдвояване на нов телефон“.
   tips:
-    before_install:
-      en_us: >-
-        Needs BlueZ (bluetoothd) on the host and no other Bluetooth audio receiver
-        (PipeWire or PulseAudio with Bluetooth, bluez-alsa). If something is missing,
-        the web UI shows what and the command that fixes it.
-  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-speaker/icon.png
-  thumbnail: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-speaker/icon.png
-  index: /
-  port_map: "8780"
-  scheme: http
-  website: https://github.com/rosenkolev/bluetooth-to-speaker
-  repo: https://github.com/rosenkolev/bluetooth-to-speaker
+    en: >-
+      Needs BlueZ (bluetoothd) on the host and no other Bluetooth audio receiver
+      (PipeWire or PulseAudio with Bluetooth, bluez-alsa). If something is missing,
+      the web UI shows what and the command that fixes it.
+    de: >-
+      Braucht BlueZ (bluetoothd) auf dem Host und keinen anderen Bluetooth-Audioempfänger
+      (PipeWire oder PulseAudio mit Bluetooth, bluez-alsa). Fehlt etwas, zeigt die
+      Weboberfläche, was fehlt, und den Befehl, der es behebt.
+    bg: >-
+      Нужни са BlueZ (bluetoothd) на хоста и никакъв друг Bluetooth аудио приемник
+      (PipeWire или PulseAudio с Bluetooth, bluez-alsa). Ако нещо липсва, уеб интерфейсът
+      показва какво и командата, която го оправя.
+  variables:
+    - key: BT_NAME
+      label: Name that phones show
+      default: Bluetooth Speaker
