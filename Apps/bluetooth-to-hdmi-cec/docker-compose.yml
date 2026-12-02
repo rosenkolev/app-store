@@ -58,6 +58,10 @@ x-docker-apps:
     - amd64
     - arm64
   category: Home Automation
+  # the MQTT broker app, when installed, starts first
+  requires:
+    - app: mosquitto
+      required: false
   author: Rosen Kolev
   icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
   website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec

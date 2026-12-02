@@ -1,12 +1,13 @@
 # App store
 
 A **Docker Apps** store: self-hosted apps for [Docker Apps](https://github.com/rosenkolev/home-assistant-docker-integration)
-(Home Assistant), in English, German and Bulgarian. App versions follow the apps' releases automatically.
+(Home Assistant), in English, German and Bulgarian. Versions of the apps listed in `auto_updated_apps.json` follow their releases automatically.
 
 | | App | Description |
 | - | - | - |
 | <img src="Apps/bluetooth-to-speaker/icon.png" width="32"> | [Bluetooth to Speaker](https://github.com/rosenkolev/bluetooth-to-speaker) | Turn your server into a Bluetooth speaker, with DLNA playback and Home Assistant controls |
 | <img src="Apps/bluetooth-to-hdmi-cec/icon.png" width="32"> | [Bluetooth to HDMI-CEC](https://github.com/rosenkolev/bluetooth-to-hdmi-cec) | Control the TV and receiver over HDMI-CEC from Home Assistant, phones and Bluetooth to Speaker |
+| <img src="https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/master/logo/mosquitto-logo-only.svg" width="32"> | [Eclipse Mosquitto](https://mosquitto.org) | MQTT broker with a login, for Home Assistant and the apps above (they start after it when it is installed) |
 
 ## Add the store
 

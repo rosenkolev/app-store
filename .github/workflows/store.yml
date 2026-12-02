@@ -83,7 +83,8 @@ jobs:
               folder = Path("Apps") / name
               compose = yaml.safe_load((folder / "docker-compose.yml").read_text())
               meta = compose.get("x-docker-apps") or {}
-              for key in ("id", "architectures", "main", "title", "tagline", "description", "icon", "port", "category"):
+              # `port` only for apps with a web UI
+              for key in ("id", "architectures", "main", "title", "tagline", "description", "icon", "category"):
                   if key not in meta:
                       problems.append(f"{app['id']}: x-docker-apps.{key} missing")
               # every text in English, German and Bulgarian
@@ -93,7 +94,8 @@ jobs:
               services = compose.get("services") or {}
               if meta.get("main") not in services:
                   problems.append(f"{app['id']}: x-docker-apps.main is not a service")
-              if not (folder / "icon.png").is_file():
+              # an icon in this repository must be there; an app may use its project's logo
+              if "/rosenkolev/app-store/" in str(meta.get("icon")) and not (folder / "icon.png").is_file():
                   problems.append(f"{app['id']}: icon.png missing")
               images = [s.get("image", "") for s in services.values()]
               if "image" in app and not any(i.startswith(app["image"] + ":") for i in images):

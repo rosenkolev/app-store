@@ -1,10 +1,10 @@
 name:
-  en: Rosen's Apps
-  de: Rosens Apps
-  bg: Приложенията на Росен
+  en: Rosen's Home Apps
+  de: Rosens Home-Apps
+  bg: Домашните приложения на Росен
 description:
-  en: Bluetooth and HDMI-CEC apps for Home Assistant
-  de: Bluetooth- und HDMI-CEC-Apps für Home Assistant
-  bg: Bluetooth и HDMI-CEC приложения за Home Assistant
+  en: Self-hosted apps for a home server that work with Home Assistant
+  de: Selbst gehostete Apps für den Heimserver, die mit Home Assistant zusammenarbeiten
+  bg: Приложения за домашен сървър, които работят с Home Assistant
 maintainer: rosenkolev
 url: https://github.com/rosenkolev/app-store
