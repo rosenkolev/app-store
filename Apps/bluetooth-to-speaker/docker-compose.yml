@@ -42,7 +42,6 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      BT_NAME: ${BT_NAME}
       WEB_PASSWORD: ${WEB_PASSWORD:-}
       # web UI and DLNA player
       HTTP_PORT: ${APP_PORT}
@@ -106,9 +105,6 @@ x-docker-apps:
       (PipeWire или PulseAudio с Bluetooth, bluez-alsa). Ако нещо липсва, уеб интерфейсът
       показва какво и командата, която го оправя.
   variables:
-    - key: BT_NAME
-      label: Name that phones show
-      default: Bluetooth Speaker
     - key: WEB_PASSWORD
       label: Web page password (empty - none)
       type: password
