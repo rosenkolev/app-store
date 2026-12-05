@@ -14,23 +14,13 @@ services:
       PASSWORD: ${EUFY_PASSWORD}
 
   # Relay for the Eufy live streams into Home Assistant, on localhost only. The cameras send
-  # H.265, which browsers decode badly, so streams are H.264 copies made with the RK3588
-  # hardware encoder, e.g. <camera serial>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp".
+  # H.265, which browsers decode badly, so streams are H.264 copies made with ffmpeg, e.g.
+  # <name>: "ffmpeg:<camera serial>#video=h264" (#hardware for the host's encoder).
   go2rtc:
-    image: alexxit/go2rtc:1.10.0-rockchip
+    image: alexxit/go2rtc:1.10.0
     container_name: go2rtc
     restart: unless-stopped
     network_mode: host
-    # Rockchip MPP library reads /proc and /sys
-    security_opt:
-      - systempaths=unconfined
-      - apparmor=unconfined
-    # Rockchip hardware video encoder for H.265 -> H.264
-    devices:
-      - /dev/dri:/dev/dri
-      - /dev/dma_heap:/dev/dma_heap
-      - /dev/rga:/dev/rga
-      - /dev/mpp_service:/dev/mpp_service
     # First start: write go2rtc.yaml (localhost only, no streams yet); it is kept after that.
     entrypoint:
       - /bin/sh
@@ -39,7 +29,7 @@ services:
         [ -f /config/go2rtc.yaml ] || cat > /config/go2rtc.yaml <<EOF
         # go2rtc relay for Eufy camera live streams (eufy_security P2P livestream).
         # Localhost only. Add one H.264 copy per camera:
-        #   <name>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp"
+        #   <name>: "ffmpeg:<camera serial>#video=h264"
         api:
           listen: "127.0.0.1:1984"
         rtsp:
@@ -57,9 +47,9 @@ services:
         target: /config
     x-docker-apps:
       description:
-        en: Live streams in Home Assistant, as H.264 from the RK3588 encoder (go2rtc)
-        de: Livestreams in Home Assistant, als H.264 vom RK3588-Encoder (go2rtc)
-        bg: Видео на живо в Home Assistant, като H.264 от енкодера на RK3588 (go2rtc)
+        en: Live streams in Home Assistant, as H.264 (go2rtc)
+        de: Livestreams in Home Assistant, als H.264 (go2rtc)
+        bg: Видео на живо в Home Assistant, като H.264 (go2rtc)
       optional: true
       enabled: true
 
@@ -67,6 +57,7 @@ x-docker-apps:
   id: eufy-security
   main: eufy-security
   architectures:
+    - amd64
     - arm64
   category: Home Automation
   author: bropat and AlexxIT
@@ -85,16 +76,15 @@ x-docker-apps:
     en: >-
       The bridge that Home Assistant's Eufy Security integration talks to: events, snapshots
       and controls of Eufy cameras, doorbells and alarm. go2rtc relays the live streams to
-      Home Assistant as H.264, made with the RK3588 hardware encoder.
+      Home Assistant as H.264.
     de: >-
       Die Brücke, mit der die Eufy-Security-Integration von Home Assistant spricht:
       Ereignisse, Schnappschüsse und Steuerung von Eufy-Kameras, -Türklingeln und -Alarm.
-      go2rtc leitet die Livestreams als H.264 an Home Assistant weiter, erzeugt mit dem
-      Hardware-Encoder des RK3588.
+      go2rtc leitet die Livestreams als H.264 an Home Assistant weiter.
     bg: >-
       Мостът, с който говори интеграцията Eufy Security на Home Assistant: събития, снимки и
       управление на камерите, звънците и алармата на Eufy. go2rtc препраща видеото на живо
-      към Home Assistant като H.264, направено с хардуерния енкодер на RK3588.
+      към Home Assistant като H.264.
   tips:
     en: >-
       Use a separate Eufy account shared from your main one (2FA off). Then install the Eufy
