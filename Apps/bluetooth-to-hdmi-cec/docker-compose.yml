@@ -67,7 +67,7 @@ x-docker-apps:
   # MQTT_PASSWORD are written on install and update.
   mqtt: true
   author: Rosen Kolev
-  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
+  icon: https://raw.githubusercontent.com/rosenkolev/docker-apps-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
   website: https://github.com/rosenkolev/hdmi-cec
   source: https://github.com/rosenkolev/hdmi-cec
   title:

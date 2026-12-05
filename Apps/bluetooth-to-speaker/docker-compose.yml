@@ -62,7 +62,7 @@ x-docker-apps:
   # MQTT_PASSWORD are written on install and update.
   mqtt: true
   author: Rosen Kolev
-  icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-speaker/icon.png
+  icon: https://raw.githubusercontent.com/rosenkolev/docker-apps-store/main/Apps/bluetooth-to-speaker/icon.png
   website: https://github.com/rosenkolev/bluetooth-to-speaker
   source: https://github.com/rosenkolev/bluetooth-to-speaker
   title:

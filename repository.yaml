@@ -7,4 +7,4 @@ description:
   de: Selbst gehostete Apps für den Heimserver, die mit Home Assistant zusammenarbeiten
   bg: Приложения за домашен сървър, които работят с Home Assistant
 maintainer: rosenkolev
-url: https://github.com/rosenkolev/app-store
+url: https://github.com/rosenkolev/docker-apps-store

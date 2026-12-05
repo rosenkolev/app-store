@@ -12,13 +12,15 @@ A **Docker Apps** store: self-hosted apps for [Docker Apps](https://github.com/r
 | <img src="https://cdn.jsdelivr.net/gh/selfhst/icons/svg/opencloud.svg" width="32"> | [OpenCloud](https://opencloud.eu) | File sync and sharing on the NAS folders; optional Collabora Online editor |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jellyfin.svg" width="32"> | [Jellyfin](https://jellyfin.org) | Media server for movies, shows and music, RK3588 hardware transcoding |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/cloudflare.svg" width="32"> | [Cloudflare Tunnel](https://github.com/cloudflare/cloudflared) | Publish chosen services, such as Immich share links, on your domain without opening ports |
+| <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/audiobookshelf.svg" width="32"> | [Audiobookshelf](https://www.audiobookshelf.org) | Audiobooks, ebooks and podcasts |
+| <img src="https://www.eufy.com/favicon.ico" width="32"> | [Eufy Security](https://github.com/bropat/eufy-security-ws) | Eufy cameras and doorbells in Home Assistant, with go2rtc live streams (RK3588 H.264) |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/pi-hole.svg" width="32"> | [Pi-hole](https://pi-hole.net) | Network-wide ad blocking DNS |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radarr.svg" width="32"> | [Mediarr](https://wiki.servarr.com) | Prowlarr and qBittorrent, with Radarr, Sonarr and Listenarr to turn on or off |
 
 ## Add the store
 
 **Settings > Devices & services > Docker Apps > Add app store repository**, URL
-`https://github.com/rosenkolev/app-store`, format **Docker Apps**.
+`https://github.com/rosenkolev/docker-apps-store`, format **Docker Apps**.
 
 ## Add an app
 

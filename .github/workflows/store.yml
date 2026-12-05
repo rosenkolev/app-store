@@ -95,7 +95,7 @@ jobs:
               if meta.get("main") not in services:
                   problems.append(f"{app['id']}: x-docker-apps.main is not a service")
               # an icon in this repository must be there; an app may use its project's logo
-              if "/rosenkolev/app-store/" in str(meta.get("icon")) and not (folder / "icon.png").is_file():
+              if "/rosenkolev/docker-apps-store/" in str(meta.get("icon")) and not (folder / "icon.png").is_file():
                   problems.append(f"{app['id']}: icon.png missing")
               images = [s.get("image", "") for s in services.values()]
               if "image" in app and not any(i.startswith(app["image"] + ":") for i in images):
