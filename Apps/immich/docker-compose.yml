@@ -49,6 +49,45 @@ services:
         target: /cache
     healthcheck:
       disable: false
+    x-docker-apps:
+      description:
+        en: Smart search and faces, on the CPU (turn off when using the RK3588 NPU one)
+        de: Intelligente Suche und Gesichter, auf der CPU (aus, wenn die RK3588-NPU genutzt wird)
+        bg: Умно търсене и лица, на процесора (изключете при ползване на NPU на RK3588)
+      optional: true
+      enabled: true
+
+  # The same with the RK3588 NPU (hwaccel.ml.yml, rknn): the official -rknn image. It
+  # answers as immich-machine-learning, so turn that one off.
+  immich-machine-learning-rknn:
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1-rknn
+    container_name: immich_machine_learning_rknn
+    restart: always
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      MACHINE_LEARNING_RKNN_THREADS: ${RKNN_THREADS:-2}
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/dri:/dev/dri
+    networks:
+      default:
+        aliases:
+          - immich-machine-learning
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/model-cache
+        target: /cache
+    healthcheck:
+      disable: false
+    x-docker-apps:
+      description:
+        en: Smart search and faces on the RK3588 NPU (Rockchip boards)
+        de: Intelligente Suche und Gesichter auf der RK3588-NPU (Rockchip-Boards)
+        bg: Умно търсене и лица на NPU на RK3588 (платки с Rockchip)
+      optional: true
+      enabled: false
 
   redis:
     image: docker.io/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d
@@ -105,6 +144,60 @@ services:
       optional: true
       enabled: false
 
+  # Shrinks big videos to HEVC (github.com/dvanbler/immich-transcode). Every INTERVAL it runs once per Immich user: transcode/config/<user>.yaml with that
+  # user's API key in transcode/config/<user>.key. Originals are backed up in
+  # transcode/<user> and removed after BACKUP_DAYS.
+  immich-transcode:
+    image: ghcr.io/dvanbler/immich-transcode:1.0.5
+    container_name: immich-transcode
+    restart: unless-stopped
+    user: ${PUID:-1000}:${PGID:-1003}
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      # empty: dry run (encode and check only); --apply replaces the videos
+      APPLY: ${TRANSCODE_APPLY:-}
+      INTERVAL: ${TRANSCODE_INTERVAL:-6h}
+      BACKUP_DAYS: ${TRANSCODE_BACKUP_DAYS:-35}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        B=/transcode
+        mkdir -p $$B/config
+        while true; do
+          for cfg in $$B/config/*.yaml; do
+            [ -f "$$cfg" ] || { echo "no $$B/config/<user>.yaml yet"; break; }
+            u=$$(basename "$$cfg" .yaml)
+            if [ ! -s "$$B/config/$$u.key" ]; then
+              echo "$$u: no API key in config/$$u.key, skipped"
+              continue
+            fi
+            echo "=== $$u $$(date)"
+            IMMICH_API_KEY="$$(cat "$$B/config/$$u.key")" immich-transcode --config "$$cfg" run $$APPLY
+          done
+          # Replaced originals stay in the Immich trash for 30 days; the backups are kept a
+          # little longer, then deleted.
+          echo "=== removing backups older than $$BACKUP_DAYS days"
+          find "$$B"/*/[0-9][0-9][0-9][0-9] -type f -ctime +"$$BACKUP_DAYS" -print -delete 2>/dev/null
+          find "$$B"/*/[0-9][0-9][0-9][0-9] -mindepth 1 -type d -empty -delete 2>/dev/null
+          echo "next run in $$INTERVAL"
+          sleep "$$INTERVAL"
+        done
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/transcode
+        target: /transcode
+    depends_on:
+      immich-server:
+        condition: service_healthy
+    x-docker-apps:
+      description:
+        en: Shrinks big videos to HEVC (immich-transcode)
+        de: Verkleinert große Videos zu HEVC (immich-transcode)
+        bg: Смалява големите видеа до HEVC (immich-transcode)
+      optional: true
+      enabled: false
+
 x-docker-apps:
   id: immich
   main: immich-server
@@ -128,29 +221,42 @@ x-docker-apps:
   description:
     en: >-
       Backs up the photos and videos of every phone in the family and shows them on a map,
-      by date, by person and with smart search. Optional: public share links.
+      by date, by person and with smart search. Optional: public share links, shrinking big videos and the RK3588
+      NPU for machine learning.
     de: >-
       Sichert die Fotos und Videos aller Handys der Familie und zeigt sie auf der Karte, nach
-      Datum, nach Person und mit intelligenter Suche. Optional: öffentliche Freigabelinks.
+      Datum, nach Person und mit intelligenter Suche. Optional: öffentliche Freigabelinks, das Verkleinern großer
+      Videos und die RK3588-NPU für maschinelles Lernen.
     bg: >-
       Архивира снимките и видеата от всички телефони в семейството и ги показва на карта, по
-      дата, по човек и с умно търсене. По избор: публични връзки за споделяне.
+      дата, по човек и с умно търсене. По избор: публични връзки за споделяне, смаляване на големите видеа и
+      NPU на RK3588 за машинното обучение.
   tips:
     en: >-
       The first user you create is the administrator. For public sharing turn on Immich
       Public Proxy, set the public address and route it to the proxy port, e.g. with the
-      Cloudflare Tunnel app. Hardware acceleration for your host goes in
+      Cloudflare Tunnel app. On RK3588 boards turn on the NPU machine learning and turn off
+      the CPU one. The video shrinker reads transcode/config/<user>.yaml and the user's API
+      key from <user>.key in the data folder (backup_dir under /transcode); it is a dry run
+      until Apply is --apply. Video transcoding acceleration for your host goes in
       compose.override.yaml (see Immich's hwaccel files).
     de: >-
       Der erste angelegte Benutzer ist der Administrator. Für öffentliches Teilen Immich
       Public Proxy einschalten, die öffentliche Adresse setzen und sie auf den Proxy-Port
-      leiten, z. B. mit der App Cloudflare Tunnel. Hardware-Beschleunigung für deinen Host
-      gehört in compose.override.yaml (siehe die hwaccel-Dateien von Immich).
+      leiten, z. B. mit der App Cloudflare Tunnel. Auf RK3588-Boards das maschinelle Lernen
+      mit NPU ein- und das mit CPU ausschalten. Der Video-Verkleinerer liest
+      transcode/config/<user>.yaml und den API-Schlüssel des Benutzers aus <user>.key im
+      Datenordner (backup_dir unter /transcode); er ist ein Probelauf, bis Apply --apply ist.
+      Beschleunigung der Video-Transkodierung für deinen Host gehört in
+      compose.override.yaml (siehe die hwaccel-Dateien von Immich).
     bg: >-
       Първият създаден потребител е администраторът. За публично споделяне включете Immich
       Public Proxy, задайте публичния адрес и го насочете към порта на proxy-то, например с
-      приложението Cloudflare Tunnel. Хардуерното ускорение за вашия хост се добавя в
-      compose.override.yaml (вижте hwaccel файловете на Immich).
+      приложението Cloudflare Tunnel. На платки с RK3588 включете машинното обучение с NPU
+      и изключете това с процесора. Смаляването на видеа чете transcode/config/<user>.yaml и
+      API ключа на потребителя от <user>.key в папката с данни (backup_dir под /transcode);
+      то е само проба, докато Apply не е --apply. Ускорението на видео транскодирането за
+      вашия хост се добавя в compose.override.yaml (вижте hwaccel файловете на Immich).
   variables:
     - key: UPLOAD_DIR
       label: Photos folder on the host
@@ -158,12 +264,29 @@ x-docker-apps:
     - key: DB_PASSWORD
       label: Database password
       type: random
+    - key: RKNN_THREADS
+      label: NPU threads for machine learning (RK3588)
+      default: "2"
     - key: PUBLIC_BASE_URL
       label: Public address of the share links, e.g. https://photos.example.com (Immich Public Proxy)
       type: url
     - key: PUBLIC_PROXY_PORT
       label: Host port of Immich Public Proxy
       default: "2284"
+    - key: TRANSCODE_APPLY
+      label: "Video shrinker: --apply to replace videos (empty - dry run)"
+    - key: TRANSCODE_INTERVAL
+      label: "Video shrinker: time between runs"
+      default: 6h
+    - key: TRANSCODE_BACKUP_DAYS
+      label: "Video shrinker: days to keep the originals"
+      default: "35"
+    - key: PUID
+      label: "Video shrinker: user id"
+      default: "1000"
+    - key: PGID
+      label: "Video shrinker: group id"
+      default: "1003"
     - key: TZ
       label: Time zone
       default: Europe/Sofia

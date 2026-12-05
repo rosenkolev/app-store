@@ -51,7 +51,55 @@ services:
         de: Livestreams in Home Assistant, als H.264 (go2rtc)
         bg: Видео на живо в Home Assistant, като H.264 (go2rtc)
       optional: true
-      enabled: true
+      enabled: false
+
+  # The same with the RK3588 hardware encoder: the official -rockchip image, e.g.
+  # <name>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp". Turn on one of the two.
+  go2rtc-rockchip:
+    image: alexxit/go2rtc:1.10.0-rockchip
+    container_name: go2rtc-rockchip
+    restart: unless-stopped
+    network_mode: host
+    # Rockchip MPP library reads /proc and /sys
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+      - /dev/rga:/dev/rga
+      - /dev/mpp_service:/dev/mpp_service
+    # First start: write go2rtc.yaml (localhost only, no streams yet); it is kept after that.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ -f /config/go2rtc.yaml ] || cat > /config/go2rtc.yaml <<EOF
+        # go2rtc relay for Eufy camera live streams (eufy_security P2P livestream).
+        # Localhost only. Add one H.264 copy per camera:
+        #   <name>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp"
+        api:
+          listen: "127.0.0.1:1984"
+        rtsp:
+          listen: "127.0.0.1:8554"
+        webrtc:
+          listen: ""
+        log:
+          level: warn
+        streams: {}
+        EOF
+        exec go2rtc -config /config/go2rtc.yaml
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/go2rtc
+        target: /config
+    x-docker-apps:
+      description:
+        en: The same with the RK3588 hardware encoder (go2rtc, Rockchip boards)
+        de: Dasselbe mit dem Hardware-Encoder des RK3588 (go2rtc, Rockchip-Boards)
+        bg: Същото с хардуерния енкодер на RK3588 (go2rtc, платки с Rockchip)
+      optional: true
+      enabled: false
 
 x-docker-apps:
   id: eufy-security
@@ -89,18 +137,18 @@ x-docker-apps:
     en: >-
       Use a separate Eufy account shared from your main one (2FA off). Then install the Eufy
       Security integration (HACS) with host 127.0.0.1 and port 3000, and go2rtc at
-      127.0.0.1:1984. Add one stream per camera in go2rtc/go2rtc.yaml in the app's data
-      folder.
+      127.0.0.1:1984: turn on go2rtc, or go2rtc-rockchip on RK3588 boards. Add one stream
+      per camera in go2rtc/go2rtc.yaml in the app's data folder.
     de: >-
       Ein eigenes, vom Hauptkonto freigegebenes Eufy-Konto nutzen (2FA aus). Danach die
       Eufy-Security-Integration (HACS) mit Host 127.0.0.1 und Port 3000 einrichten, go2rtc
-      unter 127.0.0.1:1984. Einen Stream pro Kamera in go2rtc/go2rtc.yaml im Datenordner der
-      App ergänzen.
+      unter 127.0.0.1:1984: go2rtc einschalten, oder go2rtc-rockchip auf RK3588-Boards. Einen
+      Stream pro Kamera in go2rtc/go2rtc.yaml im Datenordner der App ergänzen.
     bg: >-
       Ползвайте отделен акаунт в Eufy, споделен от основния (без 2FA). След това инсталирайте
       интеграцията Eufy Security (HACS) с хост 127.0.0.1 и порт 3000, а go2rtc на
-      127.0.0.1:1984. Добавете по един поток за всяка камера в go2rtc/go2rtc.yaml в папката с
-      данни на приложението.
+      127.0.0.1:1984: включете go2rtc, или go2rtc-rockchip на платки с RK3588. Добавете по
+      един поток за всяка камера в go2rtc/go2rtc.yaml в папката с данни на приложението.
   variables:
     - key: EUFY_USER
       label: Eufy account e-mail
