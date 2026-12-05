@@ -66,15 +66,15 @@ x-docker-apps:
   description:
     en: >-
       A lightweight MQTT broker on port 1883, with a login. Home Assistant's MQTT
-      integration and apps such as Bluetooth to Speaker and Bluetooth to HDMI-CEC connect
+      integration and apps such as Bluetooth to Speaker and HDMI-CEC connect
       to it; apps that use it start after it.
     de: >-
       Ein schlanker MQTT-Broker auf Port 1883, mit Anmeldung. Die MQTT-Integration von Home
-      Assistant und Apps wie Bluetooth zu Lautsprecher und Bluetooth zu HDMI-CEC verbinden
+      Assistant und Apps wie Bluetooth zu Lautsprecher und HDMI-CEC verbinden
       sich damit; Apps, die ihn nutzen, starten nach ihm.
     bg: >-
       Лек MQTT брокер на порт 1883, с вход с парола. MQTT интеграцията на Home Assistant и
-      приложения като Bluetooth към тонколона и Bluetooth към HDMI-CEC се свързват с него;
+      приложения като Bluetooth към тонколона и HDMI-CEC се свързват с него;
       приложенията, които го ползват, стартират след него.
   tips:
     en: >-

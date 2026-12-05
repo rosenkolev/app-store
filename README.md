@@ -6,7 +6,7 @@ A **Docker Apps** store: self-hosted apps for [Docker Apps](https://github.com/r
 | | App | Description |
 | - | - | - |
 | <img src="Apps/bluetooth-to-speaker/icon.png" width="32"> | [Bluetooth to Speaker](https://github.com/rosenkolev/bluetooth-to-speaker) | Turn your server into a Bluetooth speaker, with DLNA playback and Home Assistant controls |
-| <img src="Apps/bluetooth-to-hdmi-cec/icon.png" width="32"> | [Bluetooth to HDMI-CEC](https://github.com/rosenkolev/hdmi-cec) | Control the TV and receiver over HDMI-CEC from Home Assistant, phones and Bluetooth to Speaker |
+| <img src="Apps/bluetooth-to-hdmi-cec/icon.png" width="32"> | [HDMI-CEC](https://github.com/rosenkolev/hdmi-cec) | Control the TV, receiver and other HDMI devices over HDMI-CEC: from Home Assistant (MQTT), the web UI, phones over Bluetooth and other services |
 | <img src="https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/master/logo/mosquitto-logo-only.svg" width="32"> | [Eclipse Mosquitto](https://mosquitto.org) | MQTT broker with a login, for Home Assistant and the apps above (they start after it when it is installed) |
 | <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/immich.svg" width="32"> | [Immich](https://immich.app) | Photo and video backup with the RK3588 encoder and NPU; optional public share links (Cloudflare Tunnel) and video shrinking |
 | <img src="https://cdn.jsdelivr.net/gh/selfhst/icons/svg/opencloud.svg" width="32"> | [OpenCloud](https://opencloud.eu) | File sync and sharing on the NAS folders; optional Collabora Online editor |

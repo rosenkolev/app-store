@@ -71,31 +71,34 @@ x-docker-apps:
   website: https://github.com/rosenkolev/hdmi-cec
   source: https://github.com/rosenkolev/hdmi-cec
   title:
-    en: Bluetooth to HDMI-CEC
-    de: Bluetooth zu HDMI-CEC
-    bg: Bluetooth към HDMI-CEC
+    en: HDMI-CEC
+    de: HDMI-CEC
+    bg: HDMI-CEC
   tagline:
-    en: Control the TV and receiver over HDMI-CEC
-    de: Fernseher und Receiver über HDMI-CEC steuern
-    bg: Управлявайте телевизора и ресийвъра през HDMI-CEC
+    en: Control the TV, receiver and other HDMI devices over HDMI-CEC
+    de: Fernseher, Receiver und andere HDMI-Geräte über HDMI-CEC steuern
+    bg: Управлявайте телевизора, ресийвъра и други HDMI устройства през HDMI-CEC
   description:
     en: >-
-      Turns the board's HDMI port into a gateway for the TV, the AV receiver and other HDMI
-      devices. Home Assistant gets power switches, the input, volume and remote key events
-      over MQTT; phones control the TV as a Bluetooth keyboard; bluetooth-to-speaker turns
-      the receiver on when music plays and puts everything back when it stops.
+      A service that controls the TV, the AV receiver and other HDMI devices over the board's
+      HDMI-CEC port. Control them from Home Assistant over MQTT (power switches, input,
+      volume and remote key events), from the web UI, or from a phone over Bluetooth as a
+      keyboard. Other services can use it to control the devices too: Bluetooth to Speaker
+      turns the receiver on when music plays and puts everything back when it stops.
     de: >-
-      Macht den HDMI-Anschluss des Boards zum Gateway für Fernseher, AV-Receiver und andere
-      HDMI-Geräte. Home Assistant bekommt über MQTT Ein/Aus-Schalter, Eingang, Lautstärke und
-      Tastenereignisse der Fernbedienung; Handys steuern den Fernseher als Bluetooth-Tastatur;
-      bluetooth-to-speaker schaltet den Receiver ein, wenn Musik läuft, und stellt alles
-      zurück, wenn sie endet.
+      Ein Dienst, der Fernseher, AV-Receiver und andere HDMI-Geräte über den
+      HDMI-CEC-Anschluss des Boards steuert. Steuern lassen sie sich aus Home Assistant über
+      MQTT (Ein/Aus-Schalter, Eingang, Lautstärke und Tastenereignisse der Fernbedienung),
+      über die Weboberfläche oder vom Handy per Bluetooth als Tastatur. Auch andere Dienste
+      können damit die Geräte steuern: Bluetooth zu Lautsprecher schaltet den Receiver ein,
+      wenn Musik läuft, und stellt alles zurück, wenn sie endet.
     bg: >-
-      Превръща HDMI порта на платката в шлюз към телевизора, AV ресийвъра и други HDMI
-      устройства. Home Assistant получава през MQTT превключватели за захранване, входа,
-      силата на звука и натисканията на дистанционното; телефоните управляват телевизора като
-      Bluetooth клавиатура; bluetooth-to-speaker включва ресийвъра, когато свири музика, и
-      връща всичко обратно, когато спре.
+      Услуга, която управлява телевизора, AV ресийвъра и други HDMI устройства през HDMI-CEC
+      порта на платката. Управлявайте ги от Home Assistant през MQTT (превключватели за
+      захранване, вход, сила на звука и натискания на дистанционното), от уеб интерфейса или
+      от телефон през Bluetooth като клавиатура. И други услуги могат да управляват
+      устройствата чрез нея: Bluetooth към тонколона включва ресийвъра, когато свири музика,
+      и връща всичко обратно, когато спре.
   tips:
     en: >-
       Needs an HDMI port with CEC (ls /dev/cec*). Every port is found at start and shown in
