@@ -1,0 +1,123 @@
+name: eufy-security
+services:
+  # Eufy cloud and P2P bridge for Home Assistant's Eufy Security integration (WebSocket on
+  # port 3000).
+  eufy-security:
+    image: bropat/eufy-security-ws:3.1.0
+    container_name: eufy-security
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PORT: "3000"
+      COUNTRY: ${EUFY_COUNTRY:-BG}
+      USERNAME: ${EUFY_USER}
+      PASSWORD: ${EUFY_PASSWORD}
+
+  # Relay for the Eufy live streams into Home Assistant, on localhost only. The cameras send
+  # H.265, which browsers decode badly, so streams are H.264 copies made with the RK3588
+  # hardware encoder, e.g. <camera serial>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp".
+  go2rtc:
+    image: alexxit/go2rtc:1.10.0-rockchip
+    container_name: go2rtc
+    restart: unless-stopped
+    network_mode: host
+    # Rockchip MPP library reads /proc and /sys
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    # Rockchip hardware video encoder for H.265 -> H.264
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+      - /dev/rga:/dev/rga
+      - /dev/mpp_service:/dev/mpp_service
+    # First start: write go2rtc.yaml (localhost only, no streams yet); it is kept after that.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ -f /config/go2rtc.yaml ] || cat > /config/go2rtc.yaml <<EOF
+        # go2rtc relay for Eufy camera live streams (eufy_security P2P livestream).
+        # Localhost only. Add one H.264 copy per camera:
+        #   <name>: "ffmpeg:<camera serial>#video=h264#hardware=rkmpp"
+        api:
+          listen: "127.0.0.1:1984"
+        rtsp:
+          listen: "127.0.0.1:8554"
+        webrtc:
+          listen: ""
+        log:
+          level: warn
+        streams: {}
+        EOF
+        exec go2rtc -config /config/go2rtc.yaml
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/go2rtc
+        target: /config
+    x-docker-apps:
+      description:
+        en: Live streams in Home Assistant, as H.264 from the RK3588 encoder (go2rtc)
+        de: Livestreams in Home Assistant, als H.264 vom RK3588-Encoder (go2rtc)
+        bg: Видео на живо в Home Assistant, като H.264 от енкодера на RK3588 (go2rtc)
+      optional: true
+      enabled: true
+
+x-docker-apps:
+  id: eufy-security
+  main: eufy-security
+  architectures:
+    - arm64
+  category: Home Automation
+  author: bropat and AlexxIT
+  icon: https://www.eufy.com/favicon.ico
+  website: https://github.com/fuatakgun/eufy_security
+  source: https://github.com/bropat/eufy-security-ws
+  title:
+    en: Eufy Security
+    de: Eufy Security
+    bg: Eufy Security
+  tagline:
+    en: Eufy cameras and doorbells in Home Assistant
+    de: Eufy-Kameras und -Türklingeln in Home Assistant
+    bg: Камерите и звънците на Eufy в Home Assistant
+  description:
+    en: >-
+      The bridge that Home Assistant's Eufy Security integration talks to: events, snapshots
+      and controls of Eufy cameras, doorbells and alarm. go2rtc relays the live streams to
+      Home Assistant as H.264, made with the RK3588 hardware encoder.
+    de: >-
+      Die Brücke, mit der die Eufy-Security-Integration von Home Assistant spricht:
+      Ereignisse, Schnappschüsse und Steuerung von Eufy-Kameras, -Türklingeln und -Alarm.
+      go2rtc leitet die Livestreams als H.264 an Home Assistant weiter, erzeugt mit dem
+      Hardware-Encoder des RK3588.
+    bg: >-
+      Мостът, с който говори интеграцията Eufy Security на Home Assistant: събития, снимки и
+      управление на камерите, звънците и алармата на Eufy. go2rtc препраща видеото на живо
+      към Home Assistant като H.264, направено с хардуерния енкодер на RK3588.
+  tips:
+    en: >-
+      Use a separate Eufy account shared from your main one (2FA off). Then install the Eufy
+      Security integration (HACS) with host 127.0.0.1 and port 3000, and go2rtc at
+      127.0.0.1:1984. Add one stream per camera in go2rtc/go2rtc.yaml in the app's data
+      folder.
+    de: >-
+      Ein eigenes, vom Hauptkonto freigegebenes Eufy-Konto nutzen (2FA aus). Danach die
+      Eufy-Security-Integration (HACS) mit Host 127.0.0.1 und Port 3000 einrichten, go2rtc
+      unter 127.0.0.1:1984. Einen Stream pro Kamera in go2rtc/go2rtc.yaml im Datenordner der
+      App ergänzen.
+    bg: >-
+      Ползвайте отделен акаунт в Eufy, споделен от основния (без 2FA). След това инсталирайте
+      интеграцията Eufy Security (HACS) с хост 127.0.0.1 и порт 3000, а go2rtc на
+      127.0.0.1:1984. Добавете по един поток за всяка камера в go2rtc/go2rtc.yaml в папката с
+      данни на приложението.
+  variables:
+    - key: EUFY_USER
+      label: Eufy account e-mail
+      type: email
+    - key: EUFY_PASSWORD
+      label: Eufy account password
+      type: password
+    - key: EUFY_COUNTRY
+      label: Eufy account country code
+      default: BG

@@ -1,0 +1,99 @@
+name: audiobookshelf
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:2.38.0
+    container_name: audiobookshelf
+    restart: unless-stopped
+    user: ${PUID:-1000}:${PGID:-1003}
+    ports:
+      - target: 80
+        published: ${APP_PORT}
+        protocol: tcp
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/config
+        target: /config
+      - type: bind
+        source: ${APP_DATA_DIR}/metadata
+        target: /metadata
+      # one folder per book (the OpenCloud Books space); writable so books can be deleted
+      # from the app
+      - type: bind
+        source: ${BOOKS_DIR:-/mnt/nas/files/spaces/Books}
+        target: /books
+        bind:
+          create_host_path: true
+      # podcast downloads (outside OpenCloud on purpose)
+      - type: bind
+        source: ${PODCASTS_DIR:-/mnt/nas/media/podcasts}
+        target: /podcasts
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: wget -qO- http://localhost:80/healthcheck || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+x-docker-apps:
+  id: audiobookshelf
+  main: audiobookshelf
+  port: "13378"
+  architectures:
+    - amd64
+    - arm64
+  category: Media
+  author: advplyr
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/audiobookshelf.svg
+  website: https://www.audiobookshelf.org
+  source: https://github.com/advplyr/audiobookshelf
+  title:
+    en: Audiobookshelf
+    de: Audiobookshelf
+    bg: Audiobookshelf
+  tagline:
+    en: Audiobooks, ebooks and podcasts
+    de: Hörbücher, E-Books und Podcasts
+    bg: Аудиокниги, електронни книги и подкасти
+  description:
+    en: >-
+      Listen to audiobooks and podcasts and read ebooks in the browser or the phone apps,
+      with progress kept across devices. Listenarr in Mediarr puts requested audiobooks in
+      the same books folder.
+    de: >-
+      Hörbücher und Podcasts hören und E-Books lesen, im Browser oder in den Handy-Apps, mit
+      Fortschritt auf allen Geräten. Listenarr in Mediarr legt angeforderte Hörbücher in
+      denselben Bücherordner.
+    bg: >-
+      Слушайте аудиокниги и подкасти и четете електронни книги в браузъра или в
+      приложенията за телефон, като напредъкът се пази на всички устройства. Listenarr в
+      Mediarr слага заявените аудиокниги в същата папка с книги.
+  tips:
+    en: >-
+      The first user you create is the administrator. Add a library for /books (one folder
+      per book) and one for /podcasts.
+    de: >-
+      Der erste angelegte Benutzer ist der Administrator. Eine Bibliothek für /books (ein
+      Ordner pro Buch) und eine für /podcasts anlegen.
+    bg: >-
+      Първият създаден потребител е администраторът. Добавете библиотека за /books (по една
+      папка за книга) и една за /podcasts.
+  variables:
+    - key: BOOKS_DIR
+      label: Books folder on the host
+      default: /mnt/nas/files/spaces/Books
+    - key: PODCASTS_DIR
+      label: Podcasts folder on the host
+      default: /mnt/nas/media/podcasts
+    - key: PUID
+      label: User id that owns the books
+      default: "1000"
+    - key: PGID
+      label: Group id that owns the books
+      default: "1003"
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia
