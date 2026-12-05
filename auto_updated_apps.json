@@ -6,7 +6,7 @@
   },
   {
     "id": "bluetooth-to-hdmi-cec",
-    "repository": "rosenkolev/bluetooth-to-hdmi-cec",
+    "repository": "rosenkolev/hdmi-cec",
     "image": "ghcr.io/rosenkolev/bluetooth-to-hdmi-cec"
   }
 ]

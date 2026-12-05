@@ -68,8 +68,8 @@ x-docker-apps:
   mqtt: true
   author: Rosen Kolev
   icon: https://raw.githubusercontent.com/rosenkolev/app-store/main/Apps/bluetooth-to-hdmi-cec/icon.png
-  website: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
-  source: https://github.com/rosenkolev/bluetooth-to-hdmi-cec
+  website: https://github.com/rosenkolev/hdmi-cec
+  source: https://github.com/rosenkolev/hdmi-cec
   title:
     en: Bluetooth to HDMI-CEC
     de: Bluetooth zu HDMI-CEC
