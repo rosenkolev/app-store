@@ -1,0 +1,68 @@
+name: cloudflared
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    # The routes are set in the Cloudflare dashboard; a service on this host is
+    # http://host.docker.internal:<port>, e.g. Immich Public Proxy on port 2284.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+x-docker-apps:
+  id: cloudflared
+  main: cloudflared
+  architectures:
+    - amd64
+    - arm64
+  category: Network
+  author: Cloudflare
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/cloudflare.svg
+  website: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+  source: https://github.com/cloudflare/cloudflared
+  title:
+    en: Cloudflare Tunnel
+    de: Cloudflare Tunnel
+    bg: Cloudflare Tunnel
+  tagline:
+    en: Publish chosen services on your domain without opening ports
+    de: Ausgewählte Dienste unter deiner Domain veröffentlichen, ohne Ports zu öffnen
+    bg: Публикувайте избрани услуги на вашия домейн, без да отваряте портове
+  description:
+    en: >-
+      Connects this host to Cloudflare, so the addresses you route in the Cloudflare
+      dashboard reach services here, such as the public share links of Immich, with HTTPS
+      and without opening ports on the router.
+    de: >-
+      Verbindet diesen Host mit Cloudflare, sodass die im Cloudflare-Dashboard eingerichteten
+      Adressen Dienste hier erreichen, etwa die öffentlichen Freigabelinks von Immich, mit
+      HTTPS und ohne Ports am Router zu öffnen.
+    bg: >-
+      Свързва този хост с Cloudflare, така че адресите, които насочите в таблото на
+      Cloudflare, стигат до услуги тук, например публичните връзки за споделяне на Immich, с
+      HTTPS и без да отваряте портове на рутера.
+  tips:
+    en: >-
+      Create a tunnel in Cloudflare Zero Trust > Networks > Tunnels and copy its token. Route
+      each public hostname to http://host.docker.internal:<port> (Immich Public Proxy:
+      2284). Only route services meant to be public.
+    de: >-
+      Einen Tunnel unter Cloudflare Zero Trust > Networks > Tunnels anlegen und sein Token
+      kopieren. Jeden öffentlichen Hostnamen auf http://host.docker.internal:<Port> leiten
+      (Immich Public Proxy: 2284). Nur Dienste leiten, die öffentlich sein sollen.
+    bg: >-
+      Създайте тунел в Cloudflare Zero Trust > Networks > Tunnels и копирайте токена му.
+      Насочете всяко публично име към http://host.docker.internal:<порт> (Immich Public
+      Proxy: 2284). Насочвайте само услуги, които трябва да са публични.
+  variables:
+    - key: TUNNEL_TOKEN
+      label: Tunnel token
+      type: password

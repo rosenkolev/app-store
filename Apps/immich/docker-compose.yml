@@ -103,9 +103,9 @@ services:
     healthcheck:
       disable: false
 
-  # Public photo sharing: https://<your domain> -> Cloudflare Tunnel -> Immich Public Proxy ->
-  # Immich. Only Immich share links are reachable from the internet; Immich stays private.
-  # No port is published.
+  # Public photo sharing: only Immich share links are served; Immich itself stays private.
+  # Make it reachable from the internet with the Cloudflare Tunnel app (or any reverse proxy)
+  # pointing at http://host.docker.internal:<port>.
   immich-public-proxy:
     image: alangrainger/immich-public-proxy:4.2.0
     container_name: immich-public-proxy
@@ -115,12 +115,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    ports:
+      - target: 3000
+        published: ${PUBLIC_PROXY_PORT:-2284}
+        protocol: tcp
     environment:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       IMMICH_URL: http://immich-server:2283
-    networks:
-      - default
-      - public
     healthcheck:
       test: curl -sf -m 4 http://localhost:3000/share/healthcheck -o /dev/null || exit 1
       start_period: 10s
@@ -130,28 +131,6 @@ services:
         en: Public share links (Immich Public Proxy)
         de: Öffentliche Freigabelinks (Immich Public Proxy)
         bg: Публични връзки за споделяне (Immich Public Proxy)
-      optional: true
-      enabled: false
-
-  cloudflared:
-    image: cloudflare/cloudflared:2026.12.0
-    container_name: cloudflared
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
-    # reaches only the proxy, not Immich or the LAN
-    networks:
-      - public
-    depends_on:
-      immich-public-proxy:
-        condition: service_started
-        required: false
-    x-docker-apps:
-      description:
-        en: Cloudflare Tunnel to the public share links
-        de: Cloudflare-Tunnel zu den öffentlichen Freigabelinks
-        bg: Cloudflare тунел към публичните връзки за споделяне
       optional: true
       enabled: false
 
@@ -224,9 +203,6 @@ services:
       optional: true
       enabled: false
 
-networks:
-  public:
-
 x-docker-apps:
   id: immich
   main: immich-server
@@ -250,33 +226,34 @@ x-docker-apps:
     en: >-
       Backs up the photos and videos of every phone in the family and shows them on a map,
       by date, by person and with smart search, with the RK3588 video encoder and NPU.
-      Optional: public share links through a Cloudflare Tunnel, and shrinking big videos.
+      Optional: public share links and shrinking big videos.
     de: >-
       Sichert die Fotos und Videos aller Handys der Familie und zeigt sie auf der Karte, nach
       Datum, nach Person und mit intelligenter Suche, mit dem Video-Encoder und der NPU des
-      RK3588. Optional: öffentliche Freigabelinks über einen Cloudflare-Tunnel und das
-      Verkleinern großer Videos.
+      RK3588. Optional: öffentliche Freigabelinks und das Verkleinern großer Videos.
     bg: >-
       Архивира снимките и видеата от всички телефони в семейството и ги показва на карта, по
       дата, по човек и с умно търсене, с видео енкодера и NPU на RK3588. По избор: публични
-      връзки за споделяне през Cloudflare тунел и смаляване на големите видеа.
+      връзки за споделяне и смаляване на големите видеа.
   tips:
     en: >-
       For RK3588 boards (Rockchip video devices and the Mali OpenCL driver). The first user
-      you create is the administrator. Public sharing needs both Immich Public Proxy and
-      Cloudflare Tunnel, the public address and the tunnel token. The video shrinker uses the
+      you create is the administrator. For public sharing turn on Immich Public Proxy, set the
+      public address and route it to the proxy port, e.g. with the Cloudflare Tunnel app. The video shrinker uses the
       image immich-transcode:rockchip built on the host; it is a dry run until Apply is
       --apply.
     de: >-
       Für RK3588-Boards (Rockchip-Videogeräte und der Mali-OpenCL-Treiber). Der erste
-      angelegte Benutzer ist der Administrator. Öffentliches Teilen braucht Immich Public
-      Proxy und Cloudflare-Tunnel, die öffentliche Adresse und das Tunnel-Token. Der
+      angelegte Benutzer ist der Administrator. Für öffentliches Teilen Immich Public Proxy
+      einschalten, die öffentliche Adresse setzen und sie auf den Proxy-Port leiten, z. B. mit
+      der App Cloudflare Tunnel. Der
       Video-Verkleinerer nutzt das auf dem Host gebaute Image immich-transcode:rockchip; er
       ist ein Probelauf, bis Apply --apply ist.
     bg: >-
       За платки с RK3588 (видео устройствата на Rockchip и OpenCL драйверът на Mali).
-      Първият създаден потребител е администраторът. Публичното споделяне изисква Immich
-      Public Proxy и Cloudflare тунел, публичния адрес и токена на тунела. Смаляването на
+      Първият създаден потребител е администраторът. За публично споделяне включете Immich
+      Public Proxy, задайте публичния адрес и го насочете към порта на proxy-то, например с
+      приложението Cloudflare Tunnel. Смаляването на
       видеа ползва образа immich-transcode:rockchip, построен на хоста; то е само проба,
       докато Apply не е --apply.
   variables:
@@ -292,9 +269,9 @@ x-docker-apps:
     - key: PUBLIC_BASE_URL
       label: Public address of the share links, e.g. https://photos.example.com (Immich Public Proxy)
       type: url
-    - key: TUNNEL_TOKEN
-      label: Cloudflare Tunnel token (Cloudflare Tunnel)
-      type: password
+    - key: PUBLIC_PROXY_PORT
+      label: Host port of Immich Public Proxy
+      default: "2284"
     - key: TRANSCODE_APPLY
       label: "Video shrinker: --apply to replace videos (empty - dry run)"
     - key: TRANSCODE_INTERVAL
