@@ -1,0 +1,314 @@
+# Based on the official Immich docker-compose.yml, with the RK3588 hardware acceleration of
+# hwaccel.transcoding.yml (rkmpp) and hwaccel.ml.yml (rknn) inlined, and a healthy wait on
+# the database and redis.
+name: immich
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:v3.4.1
+    container_name: immich_server
+    restart: always
+    ports:
+      - target: 2283
+        published: ${APP_PORT}
+        protocol: tcp
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      DB_HOSTNAME: database
+      DB_USERNAME: postgres
+      DB_DATABASE_NAME: immich
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOSTNAME: redis
+    # rkmpp: Rockchip hardware video transcoding
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    group_add:
+      - video
+    devices:
+      - /dev/rga:/dev/rga
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+      - /dev/mpp_service:/dev/mpp_service
+      # OpenCL HDR -> SDR tone mapping
+      - /dev/mali0:/dev/mali0
+    volumes:
+      # photos and videos
+      - type: bind
+        source: ${UPLOAD_DIR:-/mnt/nas/photos}
+        target: /data
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /etc/localtime
+        target: /etc/localtime
+        read_only: true
+      # OpenCL HDR -> SDR tone mapping
+      - type: bind
+        source: /etc/OpenCL
+        target: /etc/OpenCL
+        read_only: true
+      - type: bind
+        source: /usr/lib/aarch64-linux-gnu/libmali.so.1
+        target: /usr/lib/aarch64-linux-gnu/libmali.so.1
+        read_only: true
+    depends_on:
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+    healthcheck:
+      disable: false
+
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1-rknn
+    container_name: immich_machine_learning
+    restart: always
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      MACHINE_LEARNING_RKNN_THREADS: ${RKNN_THREADS:-2}
+    # rknn: the RK3588 NPU
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/model-cache
+        target: /cache
+    healthcheck:
+      disable: false
+
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d
+    container_name: immich_redis
+    restart: always
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+
+  database:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    container_name: immich_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/postgres
+        target: /var/lib/postgresql/data
+    shm_size: 128mb
+    healthcheck:
+      disable: false
+
+  # Public photo sharing: https://<your domain> -> Cloudflare Tunnel -> Immich Public Proxy ->
+  # Immich. Only Immich share links are reachable from the internet; Immich stays private.
+  # No port is published.
+  immich-public-proxy:
+    image: alangrainger/immich-public-proxy:4.2.0
+    container_name: immich-public-proxy
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      IMMICH_URL: http://immich-server:2283
+    networks:
+      - default
+      - public
+    healthcheck:
+      test: curl -sf -m 4 http://localhost:3000/share/healthcheck -o /dev/null || exit 1
+      start_period: 10s
+      timeout: 5s
+    x-docker-apps:
+      description:
+        en: Public share links (Immich Public Proxy)
+        de: Öffentliche Freigabelinks (Immich Public Proxy)
+        bg: Публични връзки за споделяне (Immich Public Proxy)
+      optional: true
+      enabled: false
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    # reaches only the proxy, not Immich or the LAN
+    networks:
+      - public
+    depends_on:
+      immich-public-proxy:
+        condition: service_started
+        required: false
+    x-docker-apps:
+      description:
+        en: Cloudflare Tunnel to the public share links
+        de: Cloudflare-Tunnel zu den öffentlichen Freigabelinks
+        bg: Cloudflare тунел към публичните връзки за споделяне
+      optional: true
+      enabled: false
+
+  # Shrinks big videos with the RK3588 hardware HEVC encoder. A fork of
+  # github.com/dvanbler/immich-transcode (encoder hevc_rkmpp, max_fps), built on the host:
+  #   docker build -f Dockerfile.rockchip -t immich-transcode:rockchip .
+  # Every INTERVAL it runs once per Immich user: transcode/config/<user>.yaml with that
+  # user's API key in transcode/config/<user>.key. Originals are backed up in
+  # transcode/<user> and removed after BACKUP_DAYS.
+  immich-transcode:
+    image: immich-transcode:rockchip
+    pull_policy: never
+    container_name: immich-transcode
+    restart: unless-stopped
+    user: ${PUID:-1000}:${PGID:-1003}
+    group_add:
+      - "44" # video
+      - "105" # render
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/rga:/dev/rga
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+      - /dev/mpp_service:/dev/mpp_service
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      # empty: dry run (encode and check only); --apply replaces the videos
+      APPLY: ${TRANSCODE_APPLY:-}
+      INTERVAL: ${TRANSCODE_INTERVAL:-6h}
+      BACKUP_DAYS: ${TRANSCODE_BACKUP_DAYS:-35}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        B=/transcode
+        mkdir -p $$B/config
+        while true; do
+          for cfg in $$B/config/*.yaml; do
+            [ -f "$$cfg" ] || { echo "no $$B/config/<user>.yaml yet"; break; }
+            u=$$(basename "$$cfg" .yaml)
+            if [ ! -s "$$B/config/$$u.key" ]; then
+              echo "$$u: no API key in config/$$u.key, skipped"
+              continue
+            fi
+            echo "=== $$u $$(date)"
+            IMMICH_API_KEY="$$(cat "$$B/config/$$u.key")" immich-transcode --config "$$cfg" run $$APPLY
+          done
+          # Replaced originals stay in the Immich trash for 30 days; the backups are kept a
+          # little longer, then deleted.
+          echo "=== removing backups older than $$BACKUP_DAYS days"
+          find "$$B"/*/[0-9][0-9][0-9][0-9] -type f -ctime +"$$BACKUP_DAYS" -print -delete 2>/dev/null
+          find "$$B"/*/[0-9][0-9][0-9][0-9] -mindepth 1 -type d -empty -delete 2>/dev/null
+          echo "next run in $$INTERVAL"
+          sleep "$$INTERVAL"
+        done
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/transcode
+        target: /transcode
+    depends_on:
+      immich-server:
+        condition: service_healthy
+    x-docker-apps:
+      description:
+        en: Shrinks big videos with the RK3588 hardware encoder
+        de: Verkleinert große Videos mit dem Hardware-Encoder des RK3588
+        bg: Смалява големите видеа с хардуерния енкодер на RK3588
+      optional: true
+      enabled: false
+
+networks:
+  public:
+
+x-docker-apps:
+  id: immich
+  main: immich-server
+  port: "2283"
+  architectures:
+    - arm64
+  category: Media
+  author: Immich
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/immich.svg
+  website: https://immich.app
+  source: https://github.com/immich-app/immich
+  title:
+    en: Immich
+    de: Immich
+    bg: Immich
+  tagline:
+    en: Your own photo and video backup
+    de: Dein eigenes Foto- und Video-Backup
+    bg: Ваш собствен архив на снимки и видео
+  description:
+    en: >-
+      Backs up the photos and videos of every phone in the family and shows them on a map,
+      by date, by person and with smart search, with the RK3588 video encoder and NPU.
+      Optional: public share links through a Cloudflare Tunnel, and shrinking big videos.
+    de: >-
+      Sichert die Fotos und Videos aller Handys der Familie und zeigt sie auf der Karte, nach
+      Datum, nach Person und mit intelligenter Suche, mit dem Video-Encoder und der NPU des
+      RK3588. Optional: öffentliche Freigabelinks über einen Cloudflare-Tunnel und das
+      Verkleinern großer Videos.
+    bg: >-
+      Архивира снимките и видеата от всички телефони в семейството и ги показва на карта, по
+      дата, по човек и с умно търсене, с видео енкодера и NPU на RK3588. По избор: публични
+      връзки за споделяне през Cloudflare тунел и смаляване на големите видеа.
+  tips:
+    en: >-
+      For RK3588 boards (Rockchip video devices and the Mali OpenCL driver). The first user
+      you create is the administrator. Public sharing needs both Immich Public Proxy and
+      Cloudflare Tunnel, the public address and the tunnel token. The video shrinker uses the
+      image immich-transcode:rockchip built on the host; it is a dry run until Apply is
+      --apply.
+    de: >-
+      Für RK3588-Boards (Rockchip-Videogeräte und der Mali-OpenCL-Treiber). Der erste
+      angelegte Benutzer ist der Administrator. Öffentliches Teilen braucht Immich Public
+      Proxy und Cloudflare-Tunnel, die öffentliche Adresse und das Tunnel-Token. Der
+      Video-Verkleinerer nutzt das auf dem Host gebaute Image immich-transcode:rockchip; er
+      ist ein Probelauf, bis Apply --apply ist.
+    bg: >-
+      За платки с RK3588 (видео устройствата на Rockchip и OpenCL драйверът на Mali).
+      Първият създаден потребител е администраторът. Публичното споделяне изисква Immich
+      Public Proxy и Cloudflare тунел, публичния адрес и токена на тунела. Смаляването на
+      видеа ползва образа immich-transcode:rockchip, построен на хоста; то е само проба,
+      докато Apply не е --apply.
+  variables:
+    - key: UPLOAD_DIR
+      label: Photos folder on the host
+      default: /mnt/nas/photos
+    - key: DB_PASSWORD
+      label: Database password
+      type: random
+    - key: RKNN_THREADS
+      label: NPU threads for machine learning
+      default: "2"
+    - key: PUBLIC_BASE_URL
+      label: Public address of the share links, e.g. https://photos.example.com (Immich Public Proxy)
+      type: url
+    - key: TUNNEL_TOKEN
+      label: Cloudflare Tunnel token (Cloudflare Tunnel)
+      type: password
+    - key: TRANSCODE_APPLY
+      label: "Video shrinker: --apply to replace videos (empty - dry run)"
+    - key: TRANSCODE_INTERVAL
+      label: "Video shrinker: time between runs"
+      default: 6h
+    - key: TRANSCODE_BACKUP_DAYS
+      label: "Video shrinker: days to keep the originals"
+      default: "35"
+    - key: PUID
+      label: "Video shrinker: user id"
+      default: "1000"
+    - key: PGID
+      label: "Video shrinker: group id"
+      default: "1003"
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia

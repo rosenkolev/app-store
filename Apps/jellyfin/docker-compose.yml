@@ -1,0 +1,122 @@
+name: jellyfin
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4.20261026-211555
+    container_name: jellyfin
+    restart: unless-stopped
+    # Host network: TVs and phones find the server on the LAN. Web UI on port 8096.
+    network_mode: host
+    user: ${PUID:-1000}:${PGID:-1003}
+    group_add:
+      - "44" # video
+      - "105" # render
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+    # Hardware transcoding: RK3588 RKMPP (Dashboard > Playback > Transcoding). The Rockchip
+    # MPP library reads /proc and /sys.
+    security_opt:
+      - systempaths=unconfined
+      - apparmor=unconfined
+    devices:
+      - /dev/dri:/dev/dri
+      - /dev/dma_heap:/dev/dma_heap
+      - /dev/mali0:/dev/mali0
+      - /dev/rga:/dev/rga
+      - /dev/mpp_service:/dev/mpp_service
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/config
+        target: /config
+      - type: bind
+        source: ${APP_DATA_DIR}/cache
+        target: /cache
+      # movies, TV shows and music; writable so movies can be deleted from Jellyfin
+      - type: bind
+        source: ${MEDIA_DIR:-/mnt/nas/media}
+        target: /media
+        bind:
+          create_host_path: true
+      # OpenCloud spaces (Books, Audiobooks, ...) and personal drives (Audio folders)
+      - type: bind
+        source: ${SPACES_DIR:-/mnt/nas/files/spaces}
+        target: /spaces
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${PERSONAL_DIR:-/mnt/nas/files/personal}
+        target: /personal
+        read_only: true
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: curl -fsS http://localhost:8096/health || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+x-docker-apps:
+  id: jellyfin
+  main: jellyfin
+  port: "8096"
+  architectures:
+    - arm64
+  category: Media
+  author: Jellyfin
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jellyfin.svg
+  website: https://jellyfin.org
+  source: https://github.com/jellyfin/jellyfin
+  title:
+    en: Jellyfin
+    de: Jellyfin
+    bg: Jellyfin
+  tagline:
+    en: Your own media server for movies, shows and music
+    de: Dein eigener Medienserver für Filme, Serien und Musik
+    bg: Ваш собствен медиен сървър за филми, сериали и музика
+  description:
+    en: >-
+      Streams your movies, TV shows and music to the browser, TVs and phones, transcoded with
+      the RK3588 hardware encoder. TVs and phones find it on the LAN by themselves. Mediarr
+      puts new movies and shows in the same media folder; the OpenCloud folders are shown
+      read-only.
+    de: >-
+      Streamt deine Filme, Serien und Musik in den Browser, auf Fernseher und Handys,
+      transkodiert mit dem Hardware-Encoder des RK3588. Fernseher und Handys finden ihn im LAN
+      von selbst. Mediarr legt neue Filme und Serien in denselben Medienordner; die
+      OpenCloud-Ordner werden schreibgeschützt gezeigt.
+    bg: >-
+      Пуска вашите филми, сериали и музика в браузъра, на телевизори и телефони, като
+      транскодира с хардуерния енкодер на RK3588. Телевизорите и телефоните го откриват сами в
+      локалната мрежа. Mediarr слага новите филми и сериали в същата папка с медия, а папките
+      на OpenCloud се показват само за четене.
+  tips:
+    en: >-
+      For RK3588 boards. Web UI on port 8096 (host network). Turn on hardware transcoding in
+      Dashboard > Playback > Transcoding: Rockchip MPP (RKMPP).
+    de: >-
+      Für RK3588-Boards. Weboberfläche auf Port 8096 (Host-Netzwerk). Hardware-Transkodierung
+      unter Dashboard > Playback > Transcoding einschalten: Rockchip MPP (RKMPP).
+    bg: >-
+      За платки с RK3588. Уеб интерфейс на порт 8096 (мрежата на хоста). Включете
+      хардуерното транскодиране в Dashboard > Playback > Transcoding: Rockchip MPP (RKMPP).
+  variables:
+    - key: MEDIA_DIR
+      label: Media folder on the host
+      default: /mnt/nas/media
+    - key: SPACES_DIR
+      label: OpenCloud spaces folder on the host (read-only)
+      default: /mnt/nas/files/spaces
+    - key: PERSONAL_DIR
+      label: OpenCloud personal drives folder on the host (read-only)
+      default: /mnt/nas/files/personal
+    - key: PUID
+      label: User id that owns the media
+      default: "1000"
+    - key: PGID
+      label: Group id that owns the media
+      default: "1003"
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia

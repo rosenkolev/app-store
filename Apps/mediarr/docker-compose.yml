@@ -1,0 +1,278 @@
+# Movie, TV and audiobook requests: Prowlarr searches the trackers, qBittorrent downloads,
+# Radarr finds movies, Sonarr TV shows and Listenarr audiobooks.
+# Downloads land in media/downloads; Radarr and Sonarr move finished files into media/movies
+# and media/tv-shows (same file system, so the move is instant), Listenarr into the books
+# folder. Web: Prowlarr :9696, qBittorrent :8080, Radarr :7878, Sonarr :8989, Listenarr :4545.
+name: mediarr
+x-common: &common
+  restart: unless-stopped
+  environment: &env
+    PUID: ${PUID:-1000}
+    PGID: ${PGID:-1003}
+    TZ: ${TZ:-Europe/Sofia}
+    UMASK: "002"
+
+services:
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls171
+    container_name: prowlarr
+    environment:
+      <<: *env
+      PROWLARR__AUTH__APIKEY: ${PROWLARR_API_KEY}
+      PROWLARR__AUTH__METHOD: Forms
+      PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    ports:
+      - target: 9696
+        published: ${APP_PORT}
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/prowlarr
+        target: /config
+    healthcheck:
+      test: curl -fsS http://localhost:9696/ping || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: Searches the torrent trackers for the other services
+        de: Durchsucht die Torrent-Tracker für die anderen Dienste
+        bg: Търси в торент тракерите за останалите услуги
+
+  qbittorrent:
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491
+    container_name: qbittorrent
+    environment:
+      <<: *env
+      WEBUI_PORT: "8080"
+      TORRENTING_PORT: "6881"
+    ports:
+      - target: 8080
+        published: "8080"
+        protocol: tcp
+      - target: 6881
+        published: "6881"
+        protocol: tcp
+      - target: 6881
+        published: "6881"
+        protocol: udp
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/qbittorrent
+        target: /config
+      - type: bind
+        source: ${MEDIA_DIR:-/mnt/nas/media}
+        target: /data
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: curl -fsS http://localhost:8080/api/v2/app/version -o /dev/null || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: Downloads the torrents (web UI on port 8080)
+        de: Lädt die Torrents herunter (Weboberfläche auf Port 8080)
+        bg: Изтегля торентите (уеб интерфейс на порт 8080)
+
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls329
+    container_name: radarr
+    environment:
+      <<: *env
+      RADARR__AUTH__APIKEY: ${RADARR_API_KEY}
+      RADARR__AUTH__METHOD: Forms
+      RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
+    ports:
+      - target: 7878
+        published: "7878"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/radarr
+        target: /config
+      # /data/movies and /data/downloads
+      - type: bind
+        source: ${MEDIA_DIR:-/mnt/nas/media}
+        target: /data
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: curl -fsS http://localhost:7878/ping || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: Movies (Radarr, web UI on port 7878)
+        de: Filme (Radarr, Weboberfläche auf Port 7878)
+        bg: Филми (Radarr, уеб интерфейс на порт 7878)
+      optional: true
+      enabled: true
+
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls329
+    container_name: sonarr
+    environment:
+      <<: *env
+      SONARR__AUTH__APIKEY: ${SONARR_API_KEY}
+      SONARR__AUTH__METHOD: Forms
+      SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+      SONARR__LOG__LEVEL: info
+    ports:
+      - target: 8989
+        published: "8989"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/sonarr
+        target: /config
+      # /data/tv-shows and /data/downloads
+      - type: bind
+        source: ${MEDIA_DIR:-/mnt/nas/media}
+        target: /data
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: curl -fsS http://localhost:8989/ping || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: TV shows (Sonarr, web UI on port 8989)
+        de: Serien (Sonarr, Weboberfläche auf Port 8989)
+        bg: Сериали (Sonarr, уеб интерфейс на порт 8989)
+      optional: true
+      enabled: false
+
+  listenarr:
+    <<: *common
+    # only canary builds exist so far
+    image: docker.io/therobbiedavis/listenarr:canary-1.6.3
+    container_name: listenarr
+    environment:
+      <<: *env
+      LISTENARR_LOG_LEVEL: Information
+    ports:
+      - target: 4545
+        published: "4545"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/listenarr
+        target: /app/config
+      # /data/downloads, the same path as in qBittorrent
+      - type: bind
+        source: ${MEDIA_DIR:-/mnt/nas/media}
+        target: /data
+        bind:
+          create_host_path: true
+      # library root, the same folder as Audiobookshelf
+      - type: bind
+        source: ${BOOKS_DIR:-/mnt/nas/files/spaces/Books}
+        target: /books
+        bind:
+          create_host_path: true
+    healthcheck:
+      # the image has no curl or wget
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4545"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: Audiobooks (Listenarr, web UI on port 4545)
+        de: Hörbücher (Listenarr, Weboberfläche auf Port 4545)
+        bg: Аудиокниги (Listenarr, уеб интерфейс на порт 4545)
+      optional: true
+      enabled: false
+
+x-docker-apps:
+  id: mediarr
+  main: prowlarr
+  port: "9696"
+  architectures:
+    - amd64
+    - arm64
+  category: Media
+  author: Servarr, qBittorrent and Listenarr
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radarr.svg
+  website: https://wiki.servarr.com
+  source: https://github.com/Radarr/Radarr
+  title:
+    en: Mediarr
+    de: Mediarr
+    bg: Mediarr
+  tagline:
+    en: Request movies, shows and audiobooks
+    de: Filme, Serien und Hörbücher anfordern
+    bg: Заявете филми, сериали и аудиокниги
+  description:
+    en: >-
+      Add a movie, a TV show or an audiobook and it is found on your trackers, downloaded with
+      qBittorrent and moved into the library, where Jellyfin and Audiobookshelf show it.
+      Prowlarr and qBittorrent always run; Radarr (movies), Sonarr (TV shows) and Listenarr
+      (audiobooks) can be turned on or off.
+    de: >-
+      Einen Film, eine Serie oder ein Hörbuch hinzufügen, und es wird auf deinen Trackern
+      gefunden, mit qBittorrent geladen und in die Bibliothek verschoben, wo Jellyfin und
+      Audiobookshelf es zeigen. Prowlarr und qBittorrent laufen immer; Radarr (Filme), Sonarr
+      (Serien) und Listenarr (Hörbücher) lassen sich ein- und ausschalten.
+    bg: >-
+      Добавете филм, сериал или аудиокнига и те се намират в тракерите ви, изтеглят се с
+      qBittorrent и се преместват в библиотеката, където Jellyfin и Audiobookshelf ги
+      показват. Prowlarr и qBittorrent работят винаги, а Radarr (филми), Sonarr (сериали) и
+      Listenarr (аудиокниги) могат да се включват и изключват.
+  tips:
+    en: >-
+      All services see the media folder as /data: downloads in /data/downloads, root folders
+      /data/movies and /data/tv-shows. In Prowlarr > Settings > Apps add Radarr, Sonarr and
+      Listenarr with the API keys from Settings & passwords. qBittorrent prints its first
+      password in its log.
+    de: >-
+      Alle Dienste sehen den Medienordner als /data: Downloads in /data/downloads,
+      Stammordner /data/movies und /data/tv-shows. In Prowlarr > Settings > Apps Radarr,
+      Sonarr und Listenarr mit den API-Schlüsseln aus „Einstellungen & Passwörter“
+      hinzufügen. qBittorrent schreibt sein erstes Passwort ins Log.
+    bg: >-
+      Всички услуги виждат папката с медия като /data: изтеглянията в /data/downloads,
+      основни папки /data/movies и /data/tv-shows. В Prowlarr > Settings > Apps добавете
+      Radarr, Sonarr и Listenarr с API ключовете от „Настройки и пароли“. qBittorrent пише
+      първата си парола в лога.
+  variables:
+    - key: MEDIA_DIR
+      label: Media folder on the host (downloads, movies and TV shows)
+      default: /mnt/nas/media
+    - key: BOOKS_DIR
+      label: Audiobooks folder on the host (Listenarr)
+      default: /mnt/nas/files/spaces/Books
+    - key: PROWLARR_API_KEY
+      label: Prowlarr API key
+      type: random
+    - key: RADARR_API_KEY
+      label: Radarr API key
+      type: random
+    - key: SONARR_API_KEY
+      label: Sonarr API key
+      type: random
+    - key: PUID
+      label: User id that owns the media
+      default: "1000"
+    - key: PGID
+      label: Group id that owns the media
+      default: "1003"
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia

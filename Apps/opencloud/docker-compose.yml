@@ -1,0 +1,242 @@
+# OpenCloud: file sync and sharing (web, desktop and mobile apps) on the NAS folders.
+# Spaces are FILES_DIR/spaces/<SpaceName>, personal drives FILES_DIR/personal/<user>.
+# Web UI: https://<host>:<port> (self-signed certificate).
+name: opencloud
+services:
+  opencloud:
+    image: opencloudeu/opencloud:7.2.4
+    container_name: opencloud
+    restart: unless-stopped
+    user: ${PUID:-1000}:${PGID:-1003}
+    ports:
+      - target: 9200
+        published: ${APP_PORT}
+        protocol: tcp
+    # First start: write the CSP that lets the Collabora editor load in a frame, and the
+    # admin user (IDM_ADMIN_PASSWORD). Both are kept after that.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ -f /etc/opencloud/csp.yaml ] || cat > /etc/opencloud/csp.yaml <<EOF
+        directives:
+          child-src: ["'self'"]
+          connect-src: ["'self'", "blob:", "https://raw.githubusercontent.com/opencloud-eu/awesome-apps/", "https://update.opencloud.eu/"]
+          default-src: ["'none'"]
+          font-src: ["'self'"]
+          frame-ancestors: ["'self'"]
+          frame-src: ["'self'", "blob:", "https://embed.diagrams.net/", "https://$${OC_HOST}:9980/"]
+          img-src: ["'self'", "data:", "blob:", "https://raw.githubusercontent.com/opencloud-eu/awesome-apps/", "https://$${OC_HOST}:9980/"]
+          manifest-src: ["'self'"]
+          media-src: ["'self'", "blob:"]
+          object-src: ["'self'", "blob:"]
+          script-src: ["'self'", "'unsafe-inline'"]
+          style-src: ["'self'", "'unsafe-inline'", "blob:"]
+          worker-src: ["'self'", "blob:"]
+        EOF
+        opencloud init || true
+        exec opencloud server
+    environment:
+      OC_HOST: ${OC_HOST}
+      OC_URL: https://${OC_HOST}:${APP_PORT}
+      OC_INSECURE: "true" # self-signed certificate
+      PROXY_HTTP_ADDR: 0.0.0.0:9200
+      OC_LOG_LEVEL: warn
+      IDM_CREATE_DEMO_USERS: "false"
+      IDM_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      TZ: ${TZ:-Europe/Sofia}
+      # Work directly on the NAS folders and pick up changes made by Syncthing, File Browser
+      # or SMB (inotify watcher, collaborative mode).
+      STORAGE_USERS_DRIVER: posix
+      STORAGE_USERS_ID_CACHE_STORE: nats-js-kv
+      STORAGE_USERS_POSIX_WATCH_FS: "true"
+      STORAGE_USERS_POSIX_ENABLE_COLLABORATION: "true"
+      # Do not change after first use.
+      STORAGE_USERS_POSIX_GENERAL_SPACE_PATH_TEMPLATE: "spaces/{{.SpaceName}}"
+      STORAGE_USERS_POSIX_PERSONAL_SPACE_PATH_TEMPLATE: "users/{{.User.Username | lower}}"
+      # The collaboration (WOPI) service runs inside OpenCloud, served by the proxy at /wopi.
+      OC_ADD_RUN_SERVICES: collaboration
+      PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
+      FRONTEND_APP_HANDLER_SECURE_VIEW_APP_ADDR: eu.opencloud.api.collaboration
+      COLLABORATION_WOPI_SRC: https://${OC_HOST}:${APP_PORT}
+      COLLABORATION_APP_NAME: CollaboraOnline
+      COLLABORATION_APP_PRODUCT: Collabora
+      COLLABORATION_APP_ADDR: https://${OC_HOST}:9980
+      COLLABORATION_APP_ICON: https://${OC_HOST}:9980/favicon.ico
+      COLLABORATION_APP_INSECURE: "true" # self-signed certificate
+      COLLABORATION_CS3API_DATAGATEWAY_INSECURE: "true"
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/config
+        target: /etc/opencloud
+      - type: bind
+        source: ${APP_DATA_DIR}/data
+        target: /var/lib/opencloud
+      - type: bind
+        source: ${APP_DATA_DIR}/apps
+        target: /var/lib/opencloud/web/assets/apps
+      - type: bind
+        source: ${FILES_DIR:-/mnt/nas/files}/spaces
+        target: /var/lib/opencloud/storage/users/spaces
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${FILES_DIR:-/mnt/nas/files}/personal
+        target: /var/lib/opencloud/storage/users/users
+        bind:
+          create_host_path: true
+    healthcheck:
+      test: curl -fsk -o /dev/null https://localhost:9200/status.php || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+  # Collabora Online (CODE) edits Word, Excel and PowerPoint files in the browser.
+  # Admin console: https://<host>:9980/browser/dist/admin/admin.html (user admin).
+  collabora:
+    image: collabora/code:26.04.5.2.1
+    container_name: collabora
+    restart: unless-stopped
+    ports:
+      - target: 9980
+        published: "9980"
+        protocol: tcp
+    environment:
+      # Only this OpenCloud may open documents.
+      aliasgroup1: https://${OC_HOST}:${APP_PORT}
+      username: admin
+      password: ${COLLABORA_ADMIN_PASSWORD}
+      # num_prespawn_children=1 keeps one spare document process (default 4) to save memory.
+      extra_params: >-
+        --o:ssl.enable=true
+        --o:ssl.termination=false
+        --o:ssl.ssl_verification=false
+        --o:ssl.cert_file_path=/certs/cert.pem
+        --o:ssl.key_file_path=/certs/key.pem
+        --o:ssl.ca_file_path=/certs/cert.pem
+        --o:welcome.enable=false
+        --o:home_mode.enable=true
+        --o:num_prespawn_children=1
+        --o:logging.level=warning
+        --o:net.frame_ancestors=${OC_HOST}:${APP_PORT}
+        --o:net.lok_allow.host[14]=${OC_HOST}
+      TZ: ${TZ:-Europe/Sofia}
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - seccomp=unconfined
+      - apparmor:unconfined
+    mem_limit: 1536m
+    group_add:
+      - ${PGID:-1003} # reads the certificate key and the proof key
+    volumes:
+      # OpenCloud's self-signed certificate (cert.pem, key.pem), so a browser that accepted
+      # OpenCloud also accepts the editor
+      - type: bind
+        source: ${APP_DATA_DIR}/collabora/certs
+        target: /certs
+        read_only: true
+      # the WOPI proof key: Collabora signs its requests to OpenCloud with it
+      - type: bind
+        source: ${APP_DATA_DIR}/collabora/proof_key
+        target: /etc/coolwsd/proof_key
+        read_only: true
+      - type: bind
+        source: /usr/share/fonts/truetype
+        target: /usr/share/fonts/truetype/more
+        read_only: true
+      - type: bind
+        source: /usr/share/fonts/truetype
+        target: /opt/cool/systemplate/usr/share/fonts/truetype/more
+        read_only: true
+    healthcheck:
+      test: ["CMD", "/usr/bin/coolwsd", "--probe", "--use-env-vars"]
+      interval: 1m
+      timeout: 10s
+      retries: 5
+      start_period: 1m
+    x-docker-apps:
+      description:
+        en: Edit Word, Excel and PowerPoint files in the browser (Collabora Online)
+        de: Word-, Excel- und PowerPoint-Dateien im Browser bearbeiten (Collabora Online)
+        bg: Редактиране на Word, Excel и PowerPoint файлове в браузъра (Collabora Online)
+      optional: true
+      enabled: false
+
+x-docker-apps:
+  id: opencloud
+  main: opencloud
+  port: "9200"
+  scheme: https
+  architectures:
+    - amd64
+    - arm64
+  category: Productivity
+  author: OpenCloud
+  icon: https://cdn.jsdelivr.net/gh/selfhst/icons/svg/opencloud.svg
+  website: https://opencloud.eu
+  source: https://github.com/opencloud-eu/opencloud
+  title:
+    en: OpenCloud
+    de: OpenCloud
+    bg: OpenCloud
+  tagline:
+    en: Your files on every device
+    de: Deine Dateien auf jedem Gerät
+    bg: Вашите файлове на всяко устройство
+  description:
+    en: >-
+      File sync and sharing with web, desktop and phone apps, working directly on the NAS
+      folders, so changes made over SMB or Syncthing show up too. Optional: edit Word, Excel
+      and PowerPoint files in the browser with Collabora Online.
+    de: >-
+      Dateisynchronisierung und Freigaben mit Web-, Desktop- und Handy-Apps, direkt auf den
+      NAS-Ordnern, sodass auch Änderungen über SMB oder Syncthing erscheinen. Optional:
+      Word-, Excel- und PowerPoint-Dateien im Browser mit Collabora Online bearbeiten.
+    bg: >-
+      Синхронизиране и споделяне на файлове с уеб, настолни и мобилни приложения, директно
+      върху папките на NAS, така че се виждат и промените през SMB или Syncthing. По избор:
+      редактиране на Word, Excel и PowerPoint файлове в браузъра с Collabora Online.
+  tips:
+    en: >-
+      Log in as admin with the admin password from Settings & passwords; the certificate is
+      self-signed. Before turning on Collabora: copy OpenCloud's certificate to
+      collabora/certs (cert.pem, key.pem) in the app's data folder and make the proof key
+      there with openssl genrsa -traditional -out collabora/proof_key 4096, both readable by
+      the group id.
+    de: >-
+      Als admin mit dem Admin-Passwort aus „Einstellungen & Passwörter“ anmelden; das
+      Zertifikat ist selbst signiert. Vor dem Einschalten von Collabora: das Zertifikat von
+      OpenCloud nach collabora/certs (cert.pem, key.pem) im Datenordner der App kopieren und
+      dort den Proof-Key mit openssl genrsa -traditional -out collabora/proof_key 4096
+      erzeugen, beide lesbar für die Gruppen-ID.
+    bg: >-
+      Влезте като admin с паролата на администратора от „Настройки и пароли“; сертификатът е
+      самоподписан. Преди да включите Collabora: копирайте сертификата на OpenCloud в
+      collabora/certs (cert.pem, key.pem) в папката с данни на приложението и създайте там
+      proof ключа с openssl genrsa -traditional -out collabora/proof_key 4096, като и двата
+      трябва да се четат от групата.
+  variables:
+    - key: OC_HOST
+      label: LAN address of this host
+      type: fqdnip
+      default: 192.168.0.96
+    - key: FILES_DIR
+      label: Files folder on the host (spaces and personal drives)
+      default: /mnt/nas/files
+    - key: ADMIN_PASSWORD
+      label: Admin password (first start)
+      type: random
+    - key: COLLABORA_ADMIN_PASSWORD
+      label: Collabora admin console password
+      type: random
+    - key: PUID
+      label: User id that owns the files
+      default: "1000"
+    - key: PGID
+      label: Group id that owns the files
+      default: "1003"
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia

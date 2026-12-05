@@ -1,0 +1,87 @@
+name: pihole
+services:
+  pihole:
+    image: pihole/pihole:2026.11.0
+    container_name: pihole
+    restart: unless-stopped
+    # Host network: sees the real client addresses and answers DNS on port 53.
+    network_mode: host
+    environment:
+      TZ: ${TZ:-Europe/Sofia}
+      FTLCONF_webserver_port: ${APP_PORT}
+      # also answer clients from other subnets, such as Tailscale (100.x)
+      FTLCONF_dns_listeningMode: all
+      FTLCONF_dns_upstreams: ${DNS_UPSTREAMS:-9.9.9.9;149.112.112.112;1.1.1.1}
+      # local device names from the router: true,<LAN>,<router>,<domain>
+      FTLCONF_dns_revServers: ${REV_SERVER:-true,192.168.0.0/24,192.168.0.1,home.lan}
+      # the router keeps doing DHCP
+      FTLCONF_dhcp_active: "false"
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR}/etc-pihole
+        target: /etc/pihole
+    cap_add:
+      - NET_ADMIN
+      - SYS_NICE
+    healthcheck:
+      test: dig +short +norecurse +retry=0 @127.0.0.1 pi.hole || exit 1
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+x-docker-apps:
+  id: pihole
+  main: pihole
+  port: "8100"
+  path: /admin
+  architectures:
+    - amd64
+    - arm64
+    - arm
+  category: Network
+  author: Pi-hole
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/pi-hole.svg
+  website: https://pi-hole.net
+  source: https://github.com/pi-hole/docker-pi-hole
+  title:
+    en: Pi-hole
+    de: Pi-hole
+    bg: Pi-hole
+  tagline:
+    en: Network-wide ad blocking
+    de: Werbeblocker für das ganze Netzwerk
+    bg: Блокиране на реклами в цялата мрежа
+  description:
+    en: >-
+      A DNS server for the whole home that blocks ads and trackers on every device, with
+      statistics per device. Local device names come from the router.
+    de: >-
+      Ein DNS-Server für das ganze Zuhause, der Werbung und Tracker auf jedem Gerät blockiert,
+      mit Statistiken pro Gerät. Lokale Gerätenamen kommen vom Router.
+    bg: >-
+      DNS сървър за целия дом, който блокира рекламите и проследяването на всяко устройство,
+      със статистика по устройства. Имената на локалните устройства идват от рутера.
+  tips:
+    en: >-
+      Set the admin password once: sudo docker exec -it pihole pihole setpassword. Needs port
+      53 free on the host (stop systemd-resolved's stub listener). Then set this host's
+      address as the DNS server in the router's DHCP settings.
+    de: >-
+      Das Admin-Passwort einmal setzen: sudo docker exec -it pihole pihole setpassword. Port
+      53 muss auf dem Host frei sein (den Stub-Listener von systemd-resolved abschalten).
+      Danach die Adresse dieses Hosts als DNS-Server im DHCP des Routers eintragen.
+    bg: >-
+      Задайте паролата на администратора веднъж: sudo docker exec -it pihole pihole
+      setpassword. Порт 53 трябва да е свободен на хоста (изключете stub listener-а на
+      systemd-resolved). След това задайте адреса на този хост като DNS сървър в DHCP настройките на рутера.
+  variables:
+    - key: DNS_UPSTREAMS
+      label: Upstream DNS servers, separated by ;
+      default: 9.9.9.9;149.112.112.112;1.1.1.1
+    - key: REV_SERVER
+      label: "Local names from the router: true,<LAN>,<router>,<domain>"
+      default: true,192.168.0.0/24,192.168.0.1,home.lan
+    - key: TZ
+      label: Time zone
+      default: Europe/Sofia
